@@ -60,18 +60,15 @@
   color: var(--color-blue);
 }
 
-/* SplitWords word-by-word reveal masks */
-.split-word-mask {
-  display: inline-flex;
-  overflow: hidden;
-  vertical-align: top;
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+.back-arrow-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
 }
 
-.split-word-inner {
-  display: inline-block;
-  will-change: transform, opacity;
+.btn-back-home:hover .back-arrow-icon {
+  transform: translateX(-2px);
 }
 
 .detection-title {
@@ -932,9 +929,23 @@
 }
 
 .reference-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-weight: 700;
   color: var(--color-blue);
   flex-shrink: 0;
+}
+
+.ref-arrow-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.reference-link:hover .ref-arrow-icon {
+  transform: translateX(3px);
 }
 
 /* =========================================================

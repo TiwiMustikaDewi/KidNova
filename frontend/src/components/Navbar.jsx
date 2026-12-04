@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ArrowIcon from './ArrowIcon';
 import './Navbar.css';
 
 export default function Navbar({
@@ -149,18 +150,7 @@ export default function Navbar({
             onClick={handleCtaClick}
           >
             <span>Mulai Cek Sekarang</span>
-            <svg
-              className="cta-arrow-icon"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
-                clipRule="evenodd"
-              />
-            </svg>
+            <ArrowIcon />
           </button>
 
           {/* Mobile Menu Button */}
@@ -207,7 +197,8 @@ export default function Navbar({
                 className="mobile-drawer-cta"
                 onClick={handleCtaClick}
               >
-                Mulai Cek Sekarang &rarr;
+                <span>Mulai Cek Sekarang</span>
+                <ArrowIcon />
               </button>
             </div>
           </div>

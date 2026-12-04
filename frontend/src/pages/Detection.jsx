@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
+import ArrowIcon from '../components/ArrowIcon';
 import SplitWords from '../components/SplitWords';
 import {
   BODY_OPTIONS,
@@ -262,7 +263,7 @@ export default function Detection({ onBackHome }) {
                   whileTap={{ scale: 0.97 }}
                   transition={INTERACTIVE_SPRING}
                 >
-                  <span aria-hidden="true">&larr;</span>
+                  <ArrowIcon direction="left" className="back-arrow-icon" />
                   <span>Kembali ke Beranda</span>
                 </motion.button>
               )}
@@ -743,7 +744,10 @@ export default function Detection({ onBackHome }) {
                   transition={INTERACTIVE_SPRING}
                 >
                   <span>KDIGO 2024 CKD Guideline</span>
-                  <span className="reference-open">Buka &rarr;</span>
+                  <span className="reference-open">
+                    <span>Buka</span>
+                    <ArrowIcon className="ref-arrow-icon" />
+                  </span>
                 </motion.a>
                 <motion.a
                   href="https://uroweb.org/guidelines/urological-infections"
@@ -754,7 +758,10 @@ export default function Detection({ onBackHome }) {
                   transition={INTERACTIVE_SPRING}
                 >
                   <span>EAU Guidelines on Urological Infections 2024</span>
-                  <span className="reference-open">Buka &rarr;</span>
+                  <span className="reference-open">
+                    <span>Buka</span>
+                    <ArrowIcon className="ref-arrow-icon" />
+                  </span>
                 </motion.a>
                 <motion.a
                   href="https://uroweb.org/guidelines/urolithiasis"
@@ -765,7 +772,10 @@ export default function Detection({ onBackHome }) {
                   transition={INTERACTIVE_SPRING}
                 >
                   <span>EAU Guidelines on Urolithiasis 2025</span>
-                  <span className="reference-open">Buka &rarr;</span>
+                  <span className="reference-open">
+                    <span>Buka</span>
+                    <ArrowIcon className="ref-arrow-icon" />
+                  </span>
                 </motion.a>
               </div>
             </motion.div>

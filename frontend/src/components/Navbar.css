@@ -387,6 +387,10 @@
 
   .mobile-drawer-cta {
     width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
     border: none;
     cursor: pointer;
     padding: 0.85rem;
