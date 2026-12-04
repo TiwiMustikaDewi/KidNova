@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { MotionConfig } from 'motion/react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Detection from './pages/Detection';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export default function App() {
   const [currentView, setCurrentView] = useState('home');
@@ -11,11 +18,45 @@ export default function App() {
     return localStorage.getItem('kidnova-theme') || 'light';
   });
   const isNavigatingRef = useRef(false);
+  const lenisRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('kidnova-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+
+    lenisRef.current = lenis;
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const updateLenis = (time) => {
+      lenis.raf(time * 1000);
+    };
+
+    gsap.ticker.add(updateLenis);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(updateLenis);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      lenisRef.current?.resize();
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [currentView]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -30,25 +71,37 @@ export default function App() {
         setTimeout(() => {
           const el = document.getElementById(sectionId);
           if (el) {
-            const yOffset = -85;
-            const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-            window.scrollTo({ top: y, behavior: 'smooth' });
+            if (lenisRef.current) {
+              lenisRef.current.scrollTo(el, { offset: -85, duration: 1.0 });
+            } else {
+              const yOffset = -85;
+              const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
+              window.scrollTo({ top: y, behavior: 'smooth' });
+            }
           }
           setTimeout(() => {
             isNavigatingRef.current = false;
-          }, 800);
+          }, 1050);
         }, 50);
       } else {
         setActiveSection('beranda');
         isNavigatingRef.current = true;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, { duration: 1.0 });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
         setTimeout(() => {
           isNavigatingRef.current = false;
-        }, 800);
+        }, 1050);
       }
     } else {
       setActiveSection('detection');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(0, { immediate: true });
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
   };
 
@@ -76,27 +129,29 @@ export default function App() {
   }, [currentView]);
 
   return (
-    <div className="app-shell">
-      <Navbar
-        currentView={currentView}
-        activeSection={activeSection}
-        onNavigate={handleNavigate}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell">
+        <Navbar
+          currentView={currentView}
+          activeSection={activeSection}
+          onNavigate={handleNavigate}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
 
-      <main className="main-content">
-        {currentView === 'home' ? (
-          <Home
-            onStartCheck={() => handleNavigate('detection')}
-            onNavigateSection={(sec) => handleNavigate('home', sec)}
-          />
-        ) : (
-          <Detection onBackHome={() => handleNavigate('home', 'top')} />
-        )}
-      </main>
+        <main className="main-content">
+          {currentView === 'home' ? (
+            <Home
+              onStartCheck={() => handleNavigate('detection')}
+              onNavigateSection={(sec) => handleNavigate('home', sec)}
+            />
+          ) : (
+            <Detection onBackHome={() => handleNavigate('home', 'top')} />
+          )}
+        </main>
 
-      <Footer onNavigate={handleNavigate} />
-    </div>
+        <Footer onNavigate={handleNavigate} />
+      </div>
+    </MotionConfig>
   );
 }

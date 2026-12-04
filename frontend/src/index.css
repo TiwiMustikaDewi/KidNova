@@ -67,10 +67,6 @@
   padding: 0;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   font-family: var(--font-sans);
   font-size: var(--body-size);
@@ -79,7 +75,7 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -203,7 +199,6 @@ a {
 }
 
 [data-theme='dark'] .step-card,
-[data-theme='dark'] .question-card,
 [data-theme='dark'] .edu-card {
   background: #0d162d !important;
   border-color: var(--color-line) !important;
@@ -329,72 +324,7 @@ a {
   color: #64748b !important;
 }
 
-/* Detection Page Dark Mode */
+/* Detection Page Dark Mode (detail styling lives in Detection.css) */
 [data-theme='dark'] .detection-view {
-  background: #070d1d !important;
-}
-
-[data-theme='dark'] .question-card {
-  background: #0d162d !important;
-  border-color: #1c2b4d !important;
-}
-
-[data-theme='dark'] .question-title {
-  color: #f1f5f9 !important;
-}
-
-[data-theme='dark'] .bp-readout .bp-number {
-  color: #f1f5f9 !important;
-}
-
-[data-theme='dark'] .bp-scale span {
-  color: #94a3b8 !important;
-}
-
-[data-theme='dark'] .bp-checkbox-row span {
-  color: #cbd5e1 !important;
-}
-
-[data-theme='dark'] .pain-card {
-  background: #070d1d !important;
-  border-color: #1c2b4d !important;
-  color: #f1f5f9 !important;
-}
-
-[data-theme='dark'] .option-pill {
-  background: #070d1d !important;
-  border-color: #1c2b4d !important;
-  color: #cbd5e1 !important;
-}
-
-[data-theme='dark'] .option-pill.active {
-  background: var(--color-blue) !important;
-  border-color: var(--color-blue) !important;
-  color: #ffffff !important;
-}
-
-[data-theme='dark'] .result-panel {
-  border-color: var(--color-line);
-}
-
-[data-theme='dark'] .medical-note-card,
-[data-theme='dark'] .references-card {
-  background: #0d162d !important;
-  border-color: #1c2b4d !important;
-}
-
-[data-theme='dark'] .medical-note-title,
-[data-theme='dark'] .references-title {
-  color: #f1f5f9 !important;
-}
-
-[data-theme='dark'] .reference-link {
-  background: #070d1d !important;
-  border-color: #1c2b4d !important;
-  color: #cbd5e1 !important;
-}
-
-[data-theme='dark'] .reference-link:hover {
-  border-color: var(--color-blue) !important;
-  color: #ffffff !important;
+  background: #070d1d;
 }
