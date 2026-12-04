@@ -3,147 +3,131 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ReferensiEdukasi;
-use App\Models\RiwayatSkrining;
 use App\Services\FuzzyServiceConnector;
+use App\Services\KidneyTipsCurator;
+use App\Services\RealtimeArticleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class SkriningController extends Controller
 {
     public function __construct(
-        protected FuzzyServiceConnector $fuzzyService
+        protected FuzzyServiceConnector $fuzzyService,
+        protected KidneyTipsCurator $tipsCurator,
+        protected RealtimeArticleService $articleService,
     ) {}
 
     /**
-     * Hitung Risiko Ginjal dengan Fuzzy Logic & Simpan Riwayat
+     * Endpoint stateless perhitungan skrining ginjal menggunakan Fuzzy Mamdani (243 aturan)
+     * yang diperkaya dengan skrining artikel real-time (MedlinePlus, Europe PMC, & Supabase cache).
      */
     public function calculate(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'nama_pasien' => 'nullable|string|max:100',
-            'usia' => 'required|numeric|min:15|max:90',
-            'riwayat_kesehatan' => 'required|numeric|min:0|max:10',
-            'gejala_fisik_urin' => 'required|numeric|min:0|max:10',
-            'nyeri_pinggang_urin' => 'required|numeric|min:0|max:10',
-            'gejala_infeksi' => 'required|numeric|min:0|max:10',
-            'kebiasaan_hidup' => 'required|numeric|min:0|max:10',
-            'tanda_bahaya' => 'nullable|boolean',
+            'tekanan_darah' => ['required', 'numeric', 'min:0', 'max:10'],
+            'nyeri_pinggang' => ['required', 'numeric', 'min:0', 'max:10'],
+            'keluhan_bak' => ['required', 'numeric', 'min:0', 'max:10'],
+            'kondisi_tubuh' => ['required', 'numeric', 'min:0', 'max:10'],
+            'riwayat_kesehatan' => ['required', 'numeric', 'min:0', 'max:10'],
+            'ada_gejala_bahaya' => ['nullable', 'boolean'],
         ]);
 
-        $validated['tanda_bahaya'] = (bool) ($request->input('tanda_bahaya', false));
+        $validated['ada_gejala_bahaya'] = (bool) ($validated['ada_gejala_bahaya'] ?? false);
 
-        // 1. Eksekusi Perhitungan Fuzzy Mamdani (via microservice Python atau fallback)
         $fuzzyResult = $this->fuzzyService->evaluate($validated);
 
-        $penyakitDominan = $fuzzyResult['penyakit_dominan'];
-        $statusLevel = $fuzzyResult['status_level'];
+        $skorPersentase = (float) ($fuzzyResult['skor_persentase'] ?? $fuzzyResult['skor_risiko'] ?? 0.0);
+        $fuzzyResult['skor_persentase'] = $skorPersentase;
+        $fuzzyResult['skor_risiko'] = (float) ($fuzzyResult['skor_risiko'] ?? $skorPersentase);
 
-        // 2. Ambil 2 - 4 Artikel Edukasi Resmi Relevan dari Database
-        $query = ReferensiEdukasi::query();
+        $kategoriRisiko = (string) ($fuzzyResult['kategori_risiko'] ?? 'Rendah');
+        $peringatanGejalaBerat = (bool) ($fuzzyResult['peringatan_gejala_berat'] ?? false);
+        $faktorDominan = is_array($fuzzyResult['faktor_dominan'] ?? null) ? $fuzzyResult['faktor_dominan'] : [];
+        $faktorDetail = is_array($fuzzyResult['faktor_dominan_detail'] ?? null) ? $fuzzyResult['faktor_dominan_detail'] : [];
 
-        if ($fuzzyResult['tanda_bahaya']) {
-            $artikelRekomendasi = $query->where('tingkat_risiko', 'darurat')
-                ->orWhere('jenis_penyakit', 'Umum')
-                ->take(3)
-                ->get();
-        } else {
-            $artikelRekomendasi = $query->where(function ($q) use ($penyakitDominan, $statusLevel) {
-                $q->where('jenis_penyakit', $penyakitDominan)
-                    ->whereIn('tingkat_risiko', [$statusLevel, 'semua']);
-            })->orWhere(function ($q) {
-                $q->where('jenis_penyakit', 'Umum')
-                    ->where('tingkat_risiko', 'semua');
-            })->take(4)->get();
-        }
+        $tipsRekomendasi = $this->tipsCurator->curate(
+            $kategoriRisiko,
+            $peringatanGejalaBerat,
+            $faktorDominan
+        );
 
-        // 3. Simpan ke Database (Tabel riwayat_skrining)
-        $riwayat = RiwayatSkrining::create([
-            'nama_pasien' => $validated['nama_pasien'] ?? 'Anonim',
-            'usia' => (int) $validated['usia'],
-            'riwayat_kesehatan' => $validated['riwayat_kesehatan'],
-            'gejala_fisik_urin' => $validated['gejala_fisik_urin'],
-            'nyeri_pinggang_urin' => $validated['nyeri_pinggang_urin'],
-            'gejala_infeksi' => $validated['gejala_infeksi'],
-            'kebiasaan_hidup' => $validated['kebiasaan_hidup'],
-            'tanda_bahaya' => $fuzzyResult['tanda_bahaya'],
-            'skor_ginjal_kronis' => $fuzzyResult['skor']['ginjal_kronis'],
-            'skor_batu_ginjal' => $fuzzyResult['skor']['batu_ginjal'],
-            'skor_infeksi_ginjal' => $fuzzyResult['skor']['infeksi_ginjal'],
-            'skor_tertinggi' => $fuzzyResult['skor_tertinggi'],
-            'penyakit_dominan' => $fuzzyResult['penyakit_dominan'],
-            'status_utama' => $fuzzyResult['status_label'],
-            'status_level' => $fuzzyResult['status_level'],
-            'status_color' => $fuzzyResult['status_color'],
-            'faktor_penyebab_utama' => $fuzzyResult['faktor_penyebab_utama'],
-            'panduan_dokter' => $fuzzyResult['panduan_dokter'],
-            'ringkasan_analisis' => $fuzzyResult['penjelasan_singkat'],
-            'tanggal_pengecekan' => now(),
+        $artikelTerkait = $this->articleService->screenAndFetchArticles(
+            $kategoriRisiko,
+            $peringatanGejalaBerat,
+            $faktorDominan
+        );
+
+        $ringkasanAnalisis = $this->buildSummary(
+            $skorPersentase,
+            $kategoriRisiko,
+            $peringatanGejalaBerat,
+            $faktorDetail
+        );
+
+        $hasilDeteksi = array_merge($fuzzyResult, [
+            'ringkasan_analisis' => $ringkasanAnalisis,
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Perhitungan fuzzy logic berhasil diselesaikan',
-            'data' => array_merge($fuzzyResult, [
-                'riwayat_id' => $riwayat->id,
-                'nama_pasien' => $riwayat->nama_pasien,
-                'tanggal_pengecekan' => $riwayat->tanggal_pengecekan->toIso8601String(),
-                'artikel_rekomendasi' => $artikelRekomendasi,
+            'message' => 'Perhitungan fuzzy logic Mamdani berhasil diselesaikan',
+            'hasil_deteksi' => $hasilDeteksi,
+            'artikel_terkait' => $artikelTerkait,
+            'data' => array_merge($hasilDeteksi, [
+                'hasil_deteksi' => $hasilDeteksi,
+                'artikel_terkait' => $artikelTerkait,
+                'tips_rekomendasi' => $tipsRekomendasi,
+                'referensi_klinis' => $this->tipsCurator->getClinicalReferences(),
             ]),
         ]);
     }
 
     /**
-     * Mengambil daftar riwayat skrining
-     */
-    public function getRiwayat(): JsonResponse
-    {
-        $riwayat = RiwayatSkrining::query()
-            ->orderBy('created_at', 'desc')
-            ->take(50)
-            ->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $riwayat,
-        ]);
-    }
-
-    /**
-     * Detail 1 riwayat skrining
-     */
-    public function showRiwayat(int $id): JsonResponse
-    {
-        $riwayat = RiwayatSkrining::findOrFail($id);
-
-        $artikelRekomendasi = ReferensiEdukasi::where('jenis_penyakit', $riwayat->penyakit_dominan)
-            ->orWhere('jenis_penyakit', 'Umum')
-            ->take(3)
-            ->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => array_merge($riwayat->toArray(), [
-                'artikel_rekomendasi' => $artikelRekomendasi,
-            ]),
-        ]);
-    }
-
-    /**
-     * Daftar seluruh artikel edukasi resmi
+     * Daftar artikel rujukan & tips edukasi kesehatan ginjal (stateless).
      */
     public function getEdukasi(Request $request): JsonResponse
     {
-        $jenis = $request->query('jenis');
-        $query = ReferensiEdukasi::query();
-
-        if ($jenis) {
-            $query->where('jenis_penyakit', $jenis);
+        $kategori = (string) $request->query('kategori', 'Rendah');
+        if (! in_array($kategori, ['Rendah', 'Sedang', 'Tinggi'], true)) {
+            $kategori = 'Rendah';
         }
 
         return response()->json([
             'success' => true,
-            'data' => $query->get(),
+            'data' => [
+                'artikel_terkait' => $this->articleService->getCachedArticlesByRisk($kategori),
+                'tips' => $this->tipsCurator->curate($kategori, false, []),
+                'referensi_klinis' => $this->tipsCurator->getClinicalReferences(),
+            ],
         ]);
+    }
+
+    /**
+     * @param  array<int, array{key: string, label: string, score: float}>  $faktorDetail
+     */
+    protected function buildSummary(
+        float $skorRisiko,
+        string $kategoriRisiko,
+        bool $peringatanGejalaBerat,
+        array $faktorDetail
+    ): string {
+        $factorLabels = array_map(fn (array $item): string => $item['label'], $faktorDetail);
+        $factorPhrase = count($factorLabels) > 0
+            ? implode(', ', $factorLabels)
+            : 'tidak ada faktor keluhan menonjol';
+
+        if ($peringatanGejalaBerat) {
+            return "Peringatan Gejala Berat (Red Flag) terdeteksi! Meskipun skor indeks risiko terhitung {$skorRisiko}%, adanya tanda bahaya klinis mewajibkan evaluasi medis segera di IGD atau dokter terdekat. Faktor menonjol: {$factorPhrase}.";
+        }
+
+        if ($kategoriRisiko === 'Tinggi') {
+            return "Berdasarkan inferensi Fuzzy Mamdani, indeks indikasi risiko berada pada kategori Tinggi ({$skorRisiko}%). Faktor pendorong utama: {$factorPhrase}. Sangat disarankan segera berkonsultasi ke dokter untuk evaluasi fungsi ginjal menyeluruh.";
+        }
+
+        if ($kategoriRisiko === 'Sedang') {
+            return "Hasil analisis menunjukkan tingkat risiko Sedang ({$skorRisiko}%). Faktor yang perlu diperhatikan: {$factorPhrase}. Anda disarankan mengendalikan gaya hidup serta menjadwalkan pemeriksaan darah kreatinin/eGFR dan tes urine albumin.";
+        }
+
+        return "Kondisi Anda terpantau dalam kategori risiko Rendah ({$skorRisiko}%). Pertahankan pola hidrasi seimbang, batasi asupan garam, dan lakukan pemeriksaan kesehatan secara berkala.";
     }
 }

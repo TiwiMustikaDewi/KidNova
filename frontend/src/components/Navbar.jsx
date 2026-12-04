@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import ArrowIcon from './ArrowIcon';
 import './Navbar.css';
+
+const NAV_SPRING = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 30
+};
 
 export default function Navbar({
   currentView,
@@ -84,14 +91,24 @@ export default function Navbar({
           {navItems.map((item) => {
             const isActive = currentView === 'home' && activeSection === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
                 className={`pill-link ${isActive ? 'active' : ''}`}
                 onClick={() => handleNavClick(item.target)}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                transition={NAV_SPRING}
               >
-                {item.label}
-              </button>
+                {isActive && (
+                  <motion.span
+                    layoutId="navbar-active-pill"
+                    className="pill-active-bg"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  />
+                )}
+                <span className="pill-link-label">{item.label}</span>
+              </motion.button>
             );
           })}
         </nav>
@@ -99,12 +116,15 @@ export default function Navbar({
         {/* Right: Theme Toggle + CTA Button */}
         <div className="navbar-right">
           {/* Theme Switcher Button */}
-          <button
+          <motion.button
             type="button"
             className="theme-toggle-btn"
             onClick={onToggleTheme}
             aria-label={`Ubah ke ${theme === 'light' ? 'Mode Gelap' : 'Mode Terang'}`}
             title={`Ubah ke ${theme === 'light' ? 'Mode Gelap' : 'Mode Terang'}`}
+            whileHover={{ y: -2, rotate: 12, scale: 1.05 }}
+            whileTap={{ scale: 0.92 }}
+            transition={NAV_SPRING}
           >
             {theme === 'light' ? (
               // Moon Icon
@@ -141,17 +161,20 @@ export default function Navbar({
                 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
               </svg>
             )}
-          </button>
+          </motion.button>
 
           {/* CTA: Mulai Cek Sekarang */}
-          <button
+          <motion.button
             type="button"
-            className={`navbar-cta ${currentView === 'detection' ? 'active-cta' : ''}`}
+            className={`navbar-cta ${currentView === 'detection' || currentView === 'fuzzy-detail' ? 'active-cta' : ''}`}
             onClick={handleCtaClick}
+            whileHover={{ y: -2, scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
+            transition={NAV_SPRING}
           >
             <span>Mulai Cek Sekarang</span>
             <ArrowIcon />
-          </button>
+          </motion.button>
 
           {/* Mobile Menu Button */}
           <button

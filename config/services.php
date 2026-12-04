@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'fuzzy_service' => [
+        'url' => env('FUZZY_SERVICE_URL', 'http://127.0.0.1:8001'),
+    ],
+
+    'articles' => [
+        'scope' => env('ARTICLE_SOURCE_SCOPE', 'indonesia'),
+    ],
+
 ];

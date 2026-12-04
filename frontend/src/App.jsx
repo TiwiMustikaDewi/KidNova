@@ -8,8 +8,21 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Detection from './pages/Detection';
+import FuzzyDetail from './pages/FuzzyDetail';
+import { evaluateMamdaniLocal } from './utils/fuzzyMamdani';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const INITIAL_DRAFT = {
+  bpValue: 120,
+  bpUnknown: false,
+  painScore: 0,
+  selectedUrine: [],
+  selectedBody: [],
+  selectedHistory: [],
+  selectedRedFlags: [],
+  hasSubmitted: false
+};
 
 export default function App() {
   const [currentView, setCurrentView] = useState('home');
@@ -17,6 +30,18 @@ export default function App() {
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('kidnova-theme') || 'light';
   });
+  const [detectionDraft, setDetectionDraft] = useState(INITIAL_DRAFT);
+  const [fuzzyAssessment, setFuzzyAssessment] = useState(() =>
+    evaluateMamdaniLocal({
+      tekanan_darah: 2.0,
+      nyeri_pinggang: 0,
+      keluhan_bak: 0,
+      kondisi_tubuh: 0,
+      riwayat_kesehatan: 0,
+      ada_gejala_bahaya: false
+    })
+  );
+
   const isNavigatingRef = useRef(false);
   const lenisRef = useRef(null);
 
@@ -96,7 +121,7 @@ export default function App() {
         }, 1050);
       }
     } else {
-      setActiveSection('detection');
+      setActiveSection(view);
       if (lenisRef.current) {
         lenisRef.current.scrollTo(0, { immediate: true });
       } else {
@@ -140,13 +165,29 @@ export default function App() {
         />
 
         <main className="main-content">
-          {currentView === 'home' ? (
+          {currentView === 'home' && (
             <Home
               onStartCheck={() => handleNavigate('detection')}
               onNavigateSection={(sec) => handleNavigate('home', sec)}
             />
-          ) : (
-            <Detection onBackHome={() => handleNavigate('home', 'top')} />
+          )}
+
+          {currentView === 'detection' && (
+            <Detection
+              draft={detectionDraft}
+              onDraftChange={setDetectionDraft}
+              assessment={fuzzyAssessment}
+              onAssessmentChange={setFuzzyAssessment}
+              onOpenFuzzyDetail={() => handleNavigate('fuzzy-detail')}
+              onBackHome={() => handleNavigate('home', 'top')}
+            />
+          )}
+
+          {currentView === 'fuzzy-detail' && (
+            <FuzzyDetail
+              assessment={fuzzyAssessment}
+              onBackToDetection={() => handleNavigate('detection')}
+            />
           )}
         </main>
 

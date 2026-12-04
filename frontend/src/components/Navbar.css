@@ -106,6 +106,7 @@
 
 /* Pill Links */
 .pill-link {
+  position: relative;
   background: transparent;
   border: none;
   outline: none !important;
@@ -119,8 +120,22 @@
   font-weight: 500;
   color: var(--color-ink);
   letter-spacing: -0.01em;
-  transition: color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+  transition: color 0.18s ease, background-color 0.18s ease;
   white-space: nowrap;
+}
+
+.pill-active-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-yellow);
+  box-shadow: 0 2px 10px rgba(255, 234, 0, 0.45);
+  z-index: 0;
+}
+
+.pill-link-label {
+  position: relative;
+  z-index: 1;
 }
 
 .pill-link:focus,
@@ -143,14 +158,14 @@
 
 /* Ketika sedang berada di halaman tersebut: HANYA SATU YANG KUNING HITAM */
 .pill-link.active {
-  background: var(--color-yellow) !important;
+  background: transparent !important;
   color: #02113e !important;
   font-weight: 700 !important;
-  box-shadow: 0 2px 10px rgba(255, 234, 0, 0.45) !important;
+  box-shadow: none !important;
 }
 
 .pill-link.active:hover {
-  background: var(--color-yellow) !important;
+  background: transparent !important;
   color: #02113e !important;
 }
 

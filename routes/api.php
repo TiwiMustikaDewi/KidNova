@@ -1,18 +1,16 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\SkriningController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/health', function () {
     return response()->json([
         'status' => 'ok',
-        'service' => 'Kidney Expert System Backend (Laravel)',
-        'time' => now()->toIso8601String()
+        'service' => 'KidNova Kidney Expert System Backend (Laravel Stateless API)',
+        'time' => now()->toIso8601String(),
     ]);
 });
 
-// Skrining Ginjal & Fuzzy Logic
+// Skrining Ginjal Fuzzy Mamdani & Kurasi Tips Klinis (Stateless / Tanpa Login)
 Route::post('/skrining', [SkriningController::class, 'calculate']);
-Route::get('/riwayat', [SkriningController::class, 'getRiwayat']);
-Route::get('/riwayat/{id}', [SkriningController::class, 'showRiwayat']);
 Route::get('/edukasi', [SkriningController::class, 'getEdukasi']);

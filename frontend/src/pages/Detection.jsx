@@ -1,14 +1,17 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
 import ArrowIcon from '../components/ArrowIcon';
 import SplitWords from '../components/SplitWords';
 import {
+  assessKidneyRisk,
   BODY_OPTIONS,
-  evaluateMamdani,
+  evaluateMamdaniLocal,
   HISTORY_OPTIONS,
   PAIN_OPTIONS,
+  RED_FLAG_OPTIONS,
+  systolicToFuzzyScore,
   URINE_OPTIONS
 } from '../utils/fuzzyMamdani';
 import './Detection.css';
@@ -38,21 +41,152 @@ const INTERACTIVE_SPRING = {
   damping: 26
 };
 
-export default function Detection({ onBackHome }) {
+function getToneFromRisk(kategoriRisiko) {
+  if (kategoriRisiko === 'Tinggi') return 'high';
+  if (kategoriRisiko === 'Sedang') return 'medium';
+  return 'low';
+}
+
+function getActionBadgeTone(kategoriTindakan) {
+  if (kategoriTindakan === 'Penanganan' || kategoriTindakan === 'Penanganan Medis') return 'high';
+  if (kategoriTindakan === 'Pengendalian') return 'medium';
+  return 'low';
+}
+
+export default function Detection({
+  draft,
+  onDraftChange,
+  assessment: propAssessment,
+  onAssessmentChange,
+  onOpenFuzzyDetail,
+  onBackHome
+}) {
   const containerRef = useRef(null);
-  const [bpValue, setBpValue] = useState(120);
-  const [bpUnknown, setBpUnknown] = useState(false);
-  const [painScore, setPainScore] = useState(0);
-  const [selectedUrine, setSelectedUrine] = useState([]);
-  const [selectedBody, setSelectedBody] = useState([]);
-  const [selectedHistory, setSelectedHistory] = useState([]);
-  const [justReset, setJustReset] = useState(false);
+  const resultsAnchorRef = useRef(null);
+  const abortRef = useRef(null);
   const resetTimerRef = useRef(null);
+
+  const [localDraft, setLocalDraft] = useState({
+    bpValue: 120,
+    bpUnknown: false,
+    painScore: 0,
+    selectedUrine: [],
+    selectedBody: [],
+    selectedHistory: [],
+    selectedRedFlags: [],
+    hasSubmitted: false
+  });
+  const currentDraft = draft || localDraft;
+  const updateDraft = useCallback(
+    (updater) => {
+      if (onDraftChange) {
+        onDraftChange(updater);
+      } else {
+        setLocalDraft(updater);
+      }
+    },
+    [onDraftChange]
+  );
+
+  const {
+    bpValue,
+    bpUnknown,
+    painScore,
+    selectedUrine,
+    selectedBody,
+    selectedHistory,
+    selectedRedFlags,
+    hasSubmitted
+  } = currentDraft;
+
+  const setBpValue = (val) => updateDraft((prev) => ({ ...prev, bpValue: val }));
+  const setBpUnknown = (val) => updateDraft((prev) => ({ ...prev, bpUnknown: val }));
+  const setPainScore = (val) => updateDraft((prev) => ({ ...prev, painScore: val }));
+  const setSelectedUrine = (val) => updateDraft((prev) => ({ ...prev, selectedUrine: val }));
+  const setSelectedBody = (val) => updateDraft((prev) => ({ ...prev, selectedBody: val }));
+  const setSelectedHistory = (val) => updateDraft((prev) => ({ ...prev, selectedHistory: val }));
+  const setSelectedRedFlags = (val) => updateDraft((prev) => ({ ...prev, selectedRedFlags: val }));
+  const setHasSubmitted = (val) => updateDraft((prev) => ({ ...prev, hasSubmitted: val }));
+
+  const [justReset, setJustReset] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fuzzyPayload = useMemo(() => {
+    const sumWeights = (options, selectedIds) =>
+      Math.min(
+        10,
+        Math.round(
+          options
+            .filter((opt) => selectedIds.includes(opt.id))
+            .reduce((acc, opt) => acc + opt.weight, 0) * 100
+        ) / 100
+      );
+
+    return {
+      tekanan_darah: systolicToFuzzyScore(bpValue, bpUnknown),
+      nyeri_pinggang: painScore,
+      keluhan_bak: sumWeights(URINE_OPTIONS, selectedUrine),
+      kondisi_tubuh: sumWeights(BODY_OPTIONS, selectedBody),
+      riwayat_kesehatan: sumWeights(HISTORY_OPTIONS, selectedHistory),
+      ada_gejala_bahaya: selectedRedFlags.length > 0
+    };
+  }, [bpValue, bpUnknown, painScore, selectedUrine, selectedBody, selectedHistory, selectedRedFlags]);
+
+  const [localAssessment, setLocalAssessment] = useState(() => evaluateMamdaniLocal(fuzzyPayload));
+  const assessment = propAssessment || localAssessment;
+  const setAssessment = useCallback(
+    (nextVal) => {
+      if (onAssessmentChange) {
+        onAssessmentChange(nextVal);
+      } else {
+        setLocalAssessment(nextVal);
+      }
+    },
+    [onAssessmentChange]
+  );
+
+  const runApiEvaluation = useCallback(
+    async (payload) => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setIsLoading(true);
+      try {
+        const result = await assessKidneyRisk(payload, '/api/skrining', controller.signal);
+        setAssessment(result);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          setAssessment(evaluateMamdaniLocal(payload));
+        }
+      } finally {
+        if (abortRef.current === controller) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [setAssessment]
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      runApiEvaluation(fuzzyPayload);
+    }, 260);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [fuzzyPayload, runApiEvaluation]);
 
   useEffect(() => {
     return () => {
       if (resetTimerRef.current) {
         clearTimeout(resetTimerRef.current);
+      }
+      if (abortRef.current) {
+        abortRef.current.abort();
       }
     };
   }, []);
@@ -111,6 +245,71 @@ export default function Detection({ onBackHome }) {
           }
         );
       });
+
+      const questionCards = root.querySelectorAll('[data-gsap-question]');
+      questionCards.forEach((card) => {
+        gsap.fromTo(
+          card,
+          { y: 34, opacity: 0, scale: 0.975 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 0.62,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: card,
+              start: 'top 90%',
+              toggleActions: 'play none none reverse'
+            }
+          }
+        );
+      });
+
+      const staggerGrids = root.querySelectorAll('[data-gsap-stagger-grid]');
+      staggerGrids.forEach((grid) => {
+        const items = grid.querySelectorAll('[data-gsap-card]');
+        if (!items.length) return;
+        gsap.fromTo(
+          items,
+          { y: 26, opacity: 0, scale: 0.98 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 0.58,
+            stagger: 0.09,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: grid,
+              start: 'top 88%',
+              once: true
+            }
+          }
+        );
+      });
+
+      const soloSections = root.querySelectorAll('[data-gsap-reveal]');
+      soloSections.forEach((el) => {
+        gsap.fromTo(
+          el,
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.62,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 88%',
+              once: true
+            }
+          }
+        );
+      });
     }, root);
 
     const rafId = requestAnimationFrame(() => {
@@ -140,12 +339,16 @@ export default function Detection({ onBackHome }) {
   };
 
   const handleReset = () => {
-    setBpValue(120);
-    setBpUnknown(false);
-    setPainScore(0);
-    setSelectedUrine([]);
-    setSelectedBody([]);
-    setSelectedHistory([]);
+    updateDraft({
+      bpValue: 120,
+      bpUnknown: false,
+      painScore: 0,
+      selectedUrine: [],
+      selectedBody: [],
+      selectedHistory: [],
+      selectedRedFlags: [],
+      hasSubmitted: false
+    });
     setJustReset(true);
     if (resetTimerRef.current) {
       clearTimeout(resetTimerRef.current);
@@ -155,11 +358,23 @@ export default function Detection({ onBackHome }) {
     }, 1400);
   };
 
+  const handleExplicitSubmit = async (e) => {
+    e.preventDefault();
+    setHasSubmitted(true);
+    await runApiEvaluation(fuzzyPayload);
+    if (resultsAnchorRef.current) {
+      resultsAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const bpStatus = useMemo(() => {
     if (bpValue < 130) {
       return { text: 'Normal', tone: 'low' };
     }
-    if (bpValue < 155) {
+    if (bpValue < 140) {
+      return { text: 'Waspada', tone: 'medium' };
+    }
+    if (bpValue < 160) {
       return { text: 'Tinggi', tone: 'medium' };
     }
     return { text: 'Sangat Tinggi', tone: 'high' };
@@ -179,74 +394,45 @@ export default function Detection({ onBackHome }) {
       (painScore > 0 ? 1 : 0) +
       selectedUrine.length +
       selectedBody.length +
-      selectedHistory.length;
+      selectedHistory.length +
+      selectedRedFlags.length;
 
     return {
       activeCategories,
       totalSelectedItems,
       percent: Math.round((activeCategories / 5) * 100)
     };
-  }, [bpValue, bpUnknown, painScore, selectedUrine, selectedBody, selectedHistory]);
+  }, [bpValue, bpUnknown, painScore, selectedUrine, selectedBody, selectedHistory, selectedRedFlags]);
 
   const hasSelections = progressMetrics.totalSelectedItems > 0;
-
-  const assessment = useMemo(() => {
-    const sumWeights = (options, selectedIds) =>
-      Math.min(
-        10,
-        options
-          .filter((opt) => selectedIds.includes(opt.id))
-          .reduce((acc, opt) => acc + opt.weight, 0)
-      );
-
-    const gb = sumWeights(URINE_OPTIONS, selectedUrine);
-    const gs = sumWeights(BODY_OPTIONS, selectedBody);
-    const fr = sumWeights(HISTORY_OPTIONS, selectedHistory);
-
-    const selectedLabels = [];
-    if (bpValue >= 140) {
-      selectedLabels.push(`tekanan darah ${bpValue} mmHg`);
-    }
-
-    const activePain = PAIN_OPTIONS.find((item) => item.score === painScore);
-    if (painScore >= 5 && activePain) {
-      selectedLabels.push(activePain.label);
-    }
-
-    URINE_OPTIONS.forEach((opt) => {
-      if (selectedUrine.includes(opt.id)) selectedLabels.push(opt.label);
-    });
-    BODY_OPTIONS.forEach((opt) => {
-      if (selectedBody.includes(opt.id)) selectedLabels.push(opt.label);
-    });
-    HISTORY_OPTIONS.forEach((opt) => {
-      if (selectedHistory.includes(opt.id)) selectedLabels.push(opt.label);
-    });
-
-    const result = evaluateMamdani({
-      td: bpValue,
-      np: painScore,
-      gb,
-      gs,
-      fr
-    });
-
-    let driversText =
-      'Faktor utama: Tekanan darah berada di kisaran normal dan tidak ada keluhan menonjol.';
-    if (selectedLabels.length > 0) {
-      const preview = selectedLabels.slice(0, 3).join(', ');
-      const suffix = selectedLabels.length > 3 ? ', dan keluhan lainnya' : '';
-      driversText = `Faktor yang memengaruhi: ${preview}${suffix}.`;
-    }
-
-    return {
-      ...result,
-      driversText,
-      clampedMarker: Math.max(3, Math.min(97, result.score))
-    };
-  }, [bpValue, painScore, selectedUrine, selectedBody, selectedHistory]);
-
+  const hasCompletedQuestionnaire = hasSelections || hasSubmitted;
   const bpProgress = ((bpValue - 90) / 110) * 100;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 360);
+    return () => clearTimeout(timer);
+  }, [hasCompletedQuestionnaire]);
+
+  const riskTone = getToneFromRisk(assessment.kategori_risiko);
+  const skorPersentase = assessment.skor_persentase ?? assessment.skor_risiko ?? 0;
+  const clampedMarker = Math.max(3, Math.min(97, skorPersentase));
+  const dominantDetails = assessment.faktor_dominan_detail || [];
+  const tipsRekomendasi = assessment.tips_rekomendasi || [];
+  const artikelTerkait = useMemo(() => {
+    if (Array.isArray(assessment.artikel_terkait) && assessment.artikel_terkait.length > 0) {
+      return assessment.artikel_terkait;
+    }
+    return tipsRekomendasi.map((tip) => ({
+      judul: tip.judul_tips,
+      ringkasan_tips: tip.deskripsi_praktis,
+      kategori_artikel: tip.kategori_tindakan === 'Penanganan Medis' ? 'Penanganan' : tip.kategori_tindakan,
+      sumber_media: tip.nama_sumber,
+      is_realtime: false,
+      url_artikel: tip.url_sumber
+    }));
+  }, [assessment.artikel_terkait, tipsRekomendasi]);
 
   return (
     <section className="detection-view" ref={containerRef}>
@@ -274,7 +460,7 @@ export default function Detection({ onBackHome }) {
               as="h1"
               className="detection-title"
               reveal="hero"
-              text="Ceritakan Keluhan Ginjal Anda"
+              text="Ceritakan Kondisi & Keluhan Anda"
             />
 
             <motion.p
@@ -283,8 +469,9 @@ export default function Detection({ onBackHome }) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             >
-              Pilih kondisi yang paling sesuai dengan keadaan Anda akhir-akhir ini.
-              Panel hasil di sisi kanan akan langsung diperbarui secara otomatis.
+              Jawab pertanyaan sederhana berikut sesuai kondisi Anda akhir-akhir ini.
+              Sistem akan langsung menghitung tingkat risiko sekaligus menyiapkan tips
+              pencegahan dan rujukan artikel medis terpercaya.
             </motion.p>
           </div>
 
@@ -296,10 +483,10 @@ export default function Detection({ onBackHome }) {
           >
             <div className="progress-meta-row">
               <span className="progress-label">
-                Parameter Aktif: <strong>{progressMetrics.activeCategories}/5 bagian</strong>
+                Bagian Terisi: <strong>{progressMetrics.activeCategories}/5 faktor</strong>
               </span>
               <span className="progress-count-pill">
-                {progressMetrics.totalSelectedItems} pilihan tercatat
+                {progressMetrics.totalSelectedItems} kondisi dipilih
               </span>
             </div>
             <div className="progress-track" aria-hidden="true">
@@ -313,239 +500,369 @@ export default function Detection({ onBackHome }) {
           </motion.div>
         </div>
 
-        <div className="detection-split">
-          <div className="questions-col">
+        {/* BANNER PERINGATAN GEJALA BERAT (RED FLAG #ff0000) */}
+        <AnimatePresence initial={false}>
+          {assessment.peringatan_gejala_berat && (
             <motion.div
-              className="question-card"
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
+              key="red-flag-top-banner"
+              className="red-flag-top-banner"
+              initial={{ opacity: 0, y: -12, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.985 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              role="alert"
             >
-              <div className="question-top">
-                <div className="question-heading-group">
-                  <span className="question-step-badge" aria-hidden="true">01</span>
+              <div className="red-flag-banner-badge">PERINGATAN GEJALA BERAT</div>
+              <div className="red-flag-banner-content">
+                <p className="red-flag-banner-title">
+                  Segera Periksakan Diri ke Dokter atau Unit Gawat Darurat (IGD) Terdekat
+                </p>
+                <p className="red-flag-banner-desc">
+                  Anda menandai adanya tanda bahaya klinis (urine berdarah, tidak bisa buang air kecil sama sekali,
+                  atau bengkak hebat disertai sesak napas). Kondisi ini memerlukan pemeriksaan medis langsung secepatnya.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="detection-split">
+          <form className="questions-col" onSubmit={handleExplicitSubmit}>
+            {/* 01. TEKANAN DARAH */}
+            <div data-gsap-question>
+              <motion.div
+                className="question-card"
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-top">
+                  <div className="question-heading-group">
+                    <motion.span
+                      className="question-step-badge"
+                      whileHover={{ scale: 1.12, rotate: -4 }}
+                      transition={INTERACTIVE_SPRING}
+                      aria-hidden="true"
+                    >
+                      01
+                    </motion.span>
+                    <SplitWords
+                      as="label"
+                      htmlFor="slider-bp"
+                      className="question-title"
+                      reveal="scroll"
+                      text="Tekanan Darah Atas (Tensi Terakhir)"
+                    />
+                  </div>
+                  <motion.span
+                    key={bpStatus.text}
+                    initial={{ scale: 0.9, opacity: 0.7 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={INTERACTIVE_SPRING}
+                    className={`bp-badge tone-${bpStatus.tone}`}
+                  >
+                    {bpStatus.text}
+                  </motion.span>
+                </div>
+
+                <div className="bp-readout">
+                  <span className="bp-number">{bpValue} mmHg</span>
+                  <span className="bp-hint">Geser sesuai hasil tensimeter terakhir</span>
+                </div>
+
+                <input
+                  type="range"
+                  id="slider-bp"
+                  className="bp-slider"
+                  min="90"
+                  max="200"
+                  step="1"
+                  value={bpValue}
+                  disabled={bpUnknown}
+                  style={{ '--bp-progress': `${bpProgress}%` }}
+                  onChange={(e) => setBpValue(Number(e.target.value))}
+                />
+
+                <div className="bp-scale">
+                  <span>90 mmHg</span>
+                  <span>120 (Normal)</span>
+                  <span>140 (Tinggi)</span>
+                  <span>200 mmHg</span>
+                </div>
+
+                <label className="bp-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={bpUnknown}
+                    onChange={handleToggleUnknownBp}
+                  />
+                  <span>
+                    Saya belum cek tensi / tidak tahu pasti (gunakan perkiraan normal 120 mmHg)
+                  </span>
+                </label>
+              </motion.div>
+            </div>
+
+            {/* 02. NYERI PINGGANG */}
+            <div data-gsap-question>
+              <motion.div
+                className="question-card"
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-heading-group question-heading-spaced">
+                  <motion.span
+                    className="question-step-badge"
+                    whileHover={{ scale: 1.12, rotate: -4 }}
+                    transition={INTERACTIVE_SPRING}
+                    aria-hidden="true"
+                  >
+                    02
+                  </motion.span>
                   <SplitWords
-                    as="label"
-                    htmlFor="slider-bp"
+                    as="p"
                     className="question-title"
                     reveal="scroll"
-                    text="Tekanan Darah Sistolik (Angka Atas)"
+                    text="Nyeri di Pinggang atau Punggung Bawah"
                   />
                 </div>
-                <span className={`bp-badge tone-${bpStatus.tone}`}>
-                  {bpStatus.text}
-                </span>
-              </div>
+                <p className="question-desc">
+                  Pilih tingkat rasa nyeri di area pinggang belakang yang paling mendekati kondisi Anda.
+                </p>
 
-              <div className="bp-readout">
-                <span className="bp-number">{bpValue} mmHg</span>
-                <span className="bp-hint">Geser sesuai hasil cek terakhir</span>
-              </div>
+                <div className="pain-grid">
+                  {PAIN_OPTIONS.map((option) => {
+                    const isActive = painScore === option.score;
+                    return (
+                      <motion.button
+                        key={option.score}
+                        type="button"
+                        className={`pain-card ${isActive ? `active tone-${option.tone}` : ''}`}
+                        onClick={() => setPainScore(option.score)}
+                        whileHover={{ y: -3, scale: 1.02 }}
+                        whileTap={{ scale: 0.97 }}
+                        transition={INTERACTIVE_SPRING}
+                      >
+                        <span className={`pain-dot tone-${option.tone}`} aria-hidden="true" />
+                        <span>{option.title}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
 
-              <input
-                type="range"
-                id="slider-bp"
-                className="bp-slider"
-                min="90"
-                max="200"
-                step="1"
-                value={bpValue}
-                disabled={bpUnknown}
-                style={{ '--bp-progress': `${bpProgress}%` }}
-                onChange={(e) => setBpValue(Number(e.target.value))}
-              />
+            {/* 03. KELUHAN BUANG AIR KECIL */}
+            <div data-gsap-question>
+              <motion.div
+                className="question-card"
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-heading-group question-heading-spaced">
+                  <motion.span
+                    className="question-step-badge"
+                    whileHover={{ scale: 1.12, rotate: -4 }}
+                    transition={INTERACTIVE_SPRING}
+                    aria-hidden="true"
+                  >
+                    03
+                  </motion.span>
+                  <SplitWords
+                    as="p"
+                    className="question-title"
+                    reveal="scroll"
+                    text="Keluhan Saat Buang Air Kecil"
+                  />
+                </div>
+                <p className="question-desc">
+                  Pilih semua keluhan air seni yang Anda rasakan akhir-akhir ini (boleh lebih dari satu).
+                </p>
 
-              <div className="bp-scale">
-                <span>90 mmHg</span>
-                <span>120 (Normal)</span>
-                <span>140 (Tinggi)</span>
-                <span>200 mmHg</span>
-              </div>
+                <div className="pills-wrap">
+                  {URINE_OPTIONS.map((option) => {
+                    const isActive = selectedUrine.includes(option.id);
+                    return (
+                      <motion.button
+                        key={option.id}
+                        type="button"
+                        className={`option-pill ${isActive ? 'active' : ''}`}
+                        onClick={() =>
+                          toggleMultiOption(option.id, selectedUrine, setSelectedUrine)
+                        }
+                        whileHover={{ y: -2, scale: 1.03 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={INTERACTIVE_SPRING}
+                      >
+                        {isActive && (
+                          <span className="pill-check" aria-hidden="true">&#10003;</span>
+                        )}
+                        <span>{option.text}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
 
-              <label className="bp-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={bpUnknown}
-                  onChange={handleToggleUnknownBp}
-                />
-                <span>
-                  Saya tidak tahu pasti tekanan darah saya (gunakan perkiraan normal 120 mmHg)
-                </span>
-              </label>
-            </motion.div>
+            {/* 04. KONDISI TUBUH */}
+            <div data-gsap-question>
+              <motion.div
+                className="question-card"
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-heading-group question-heading-spaced">
+                  <motion.span
+                    className="question-step-badge"
+                    whileHover={{ scale: 1.12, rotate: -4 }}
+                    transition={INTERACTIVE_SPRING}
+                    aria-hidden="true"
+                  >
+                    04
+                  </motion.span>
+                  <SplitWords
+                    as="p"
+                    className="question-title"
+                    reveal="scroll"
+                    text="Kondisi Tubuh Sehari-hari"
+                  />
+                </div>
+                <p className="question-desc">
+                  Pilih keluhan fisik yang menyertai dalam beberapa minggu terakhir, atau lewati bila tidak ada.
+                </p>
 
-            <motion.div
-              className="question-card"
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
-            >
-              <div className="question-heading-group question-heading-spaced">
-                <span className="question-step-badge" aria-hidden="true">02</span>
-                <SplitWords
-                  as="p"
-                  className="question-title"
-                  reveal="scroll"
-                  text="Nyeri di Pinggang atau Punggung Bawah"
-                />
-              </div>
-              <p className="question-desc">
-                Pilih tingkat rasa nyeri yang paling mendekati kondisi Anda.
-              </p>
+                <div className="pills-wrap">
+                  {BODY_OPTIONS.map((option) => {
+                    const isActive = selectedBody.includes(option.id);
+                    return (
+                      <motion.button
+                        key={option.id}
+                        type="button"
+                        className={`option-pill ${isActive ? 'active' : ''}`}
+                        onClick={() =>
+                          toggleMultiOption(option.id, selectedBody, setSelectedBody)
+                        }
+                        whileHover={{ y: -2, scale: 1.03 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={INTERACTIVE_SPRING}
+                      >
+                        {isActive && (
+                          <span className="pill-check" aria-hidden="true">&#10003;</span>
+                        )}
+                        <span>{option.text}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
 
-              <div className="pain-grid">
-                {PAIN_OPTIONS.map((option) => {
-                  const isActive = painScore === option.score;
-                  return (
-                    <motion.button
-                      key={option.score}
-                      type="button"
-                      className={`pain-card ${isActive ? `active tone-${option.tone}` : ''}`}
-                      onClick={() => setPainScore(option.score)}
-                      whileHover={{ y: -3, scale: 1.02 }}
-                      whileTap={{ scale: 0.97 }}
-                      transition={INTERACTIVE_SPRING}
-                    >
-                      <span className={`pain-dot tone-${option.tone}`} aria-hidden="true" />
-                      <span>{option.title}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </motion.div>
+            {/* 05. RIWAYAT KESEHATAN */}
+            <div data-gsap-question>
+              <motion.div
+                className="question-card"
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-heading-group question-heading-spaced">
+                  <motion.span
+                    className="question-step-badge"
+                    whileHover={{ scale: 1.12, rotate: -4 }}
+                    transition={INTERACTIVE_SPRING}
+                    aria-hidden="true"
+                  >
+                    05
+                  </motion.span>
+                  <SplitWords
+                    as="p"
+                    className="question-title"
+                    reveal="scroll"
+                    text="Riwayat Kesehatan & Kebiasaan"
+                  />
+                </div>
+                <p className="question-desc">
+                  Membantu mengenali kondisi penyerta yang sering memengaruhi kesehatan ginjal.
+                </p>
 
-            <motion.div
-              className="question-card"
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
-            >
-              <div className="question-heading-group question-heading-spaced">
-                <span className="question-step-badge" aria-hidden="true">03</span>
-                <SplitWords
-                  as="p"
-                  className="question-title"
-                  reveal="scroll"
-                  text="Keluhan Saat Buang Air Kecil"
-                />
-              </div>
-              <p className="question-desc">
-                Pilih semua yang Anda alami, atau lewati jika tidak ada.
-              </p>
+                <div className="pills-wrap">
+                  {HISTORY_OPTIONS.map((option) => {
+                    const isActive = selectedHistory.includes(option.id);
+                    return (
+                      <motion.button
+                        key={option.id}
+                        type="button"
+                        className={`option-pill ${isActive ? 'active' : ''}`}
+                        onClick={() =>
+                          toggleMultiOption(option.id, selectedHistory, setSelectedHistory)
+                        }
+                        whileHover={{ y: -2, scale: 1.03 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={INTERACTIVE_SPRING}
+                      >
+                        {isActive && (
+                          <span className="pill-check" aria-hidden="true">&#10003;</span>
+                        )}
+                        <span>{option.text}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
 
-              <div className="pills-wrap">
-                {URINE_OPTIONS.map((option) => {
-                  const isActive = selectedUrine.includes(option.id);
-                  return (
-                    <motion.button
-                      key={option.id}
-                      type="button"
-                      className={`option-pill ${isActive ? 'active' : ''}`}
-                      onClick={() =>
-                        toggleMultiOption(option.id, selectedUrine, setSelectedUrine)
-                      }
-                      whileHover={{ y: -2, scale: 1.03 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={INTERACTIVE_SPRING}
-                    >
-                      {isActive && (
-                        <span className="pill-check" aria-hidden="true">✓</span>
-                      )}
-                      <span>{option.text}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </motion.div>
+            {/* 06. PERTANYAAN KHUSUS TANDA BAHAYA (RED FLAG) */}
+            <div data-gsap-question>
+              <motion.div
+                className={`question-card red-flag-question-card ${selectedRedFlags.length > 0 ? 'has-red-flag' : ''}`}
+                whileHover={CARD_HOVER}
+              >
+                <div className="question-heading-group question-heading-spaced">
+                  <motion.span
+                    className="question-step-badge badge-red-flag"
+                    animate={{ scale: selectedRedFlags.length > 0 ? [1, 1.12, 1] : 1 }}
+                    transition={{ duration: 1.2, repeat: selectedRedFlags.length > 0 ? Infinity : 0 }}
+                    aria-hidden="true"
+                  >
+                    !
+                  </motion.span>
+                  <SplitWords
+                    as="p"
+                    className="question-title"
+                    reveal="scroll"
+                    text="Apakah Anda Mengalami Tanda Bahaya Berikut?"
+                  />
+                </div>
+                <p className="question-desc">
+                  Centang bila Anda mengalami salah satu tanda darurat berikut saat ini (biarkan kosong jika tidak ada).
+                </p>
 
-            <motion.div
-              className="question-card"
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
-            >
-              <div className="question-heading-group question-heading-spaced">
-                <span className="question-step-badge" aria-hidden="true">04</span>
-                <SplitWords
-                  as="p"
-                  className="question-title"
-                  reveal="scroll"
-                  text="Kondisi Tubuh Lainnya"
-                />
-              </div>
-              <p className="question-desc">
-                Pilih semua keluhan tubuh yang menyertai akhir-akhir ini.
-              </p>
+                <div className="red-flag-checklist">
+                  {RED_FLAG_OPTIONS.map((option) => {
+                    const isChecked = selectedRedFlags.includes(option.id);
+                    return (
+                      <motion.label
+                        key={option.id}
+                        className={`red-flag-check-item ${isChecked ? 'checked' : ''}`}
+                        whileHover={{ x: 3 }}
+                        whileTap={{ scale: 0.99 }}
+                        transition={INTERACTIVE_SPRING}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() =>
+                            toggleMultiOption(option.id, selectedRedFlags, setSelectedRedFlags)
+                          }
+                        />
+                        <span>{option.text}</span>
+                      </motion.label>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
 
-              <div className="pills-wrap">
-                {BODY_OPTIONS.map((option) => {
-                  const isActive = selectedBody.includes(option.id);
-                  return (
-                    <motion.button
-                      key={option.id}
-                      type="button"
-                      className={`option-pill ${isActive ? 'active' : ''}`}
-                      onClick={() =>
-                        toggleMultiOption(option.id, selectedBody, setSelectedBody)
-                      }
-                      whileHover={{ y: -2, scale: 1.03 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={INTERACTIVE_SPRING}
-                    >
-                      {isActive && (
-                        <span className="pill-check" aria-hidden="true">✓</span>
-                      )}
-                      <span>{option.text}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </motion.div>
-
-            <motion.div
-              className="question-card"
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
-            >
-              <div className="question-heading-group question-heading-spaced">
-                <span className="question-step-badge" aria-hidden="true">05</span>
-                <SplitWords
-                  as="p"
-                  className="question-title"
-                  reveal="scroll"
-                  text="Riwayat Kesehatan"
-                />
-              </div>
-              <p className="question-desc">
-                Membantu menilai faktor kerentanan ginjal Anda.
-              </p>
-
-              <div className="pills-wrap">
-                {HISTORY_OPTIONS.map((option) => {
-                  const isActive = selectedHistory.includes(option.id);
-                  return (
-                    <motion.button
-                      key={option.id}
-                      type="button"
-                      className={`option-pill ${isActive ? 'active' : ''}`}
-                      onClick={() =>
-                        toggleMultiOption(option.id, selectedHistory, setSelectedHistory)
-                      }
-                      whileHover={{ y: -2, scale: 1.03 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={INTERACTIVE_SPRING}
-                    >
-                      {isActive && (
-                        <span className="pill-check" aria-hidden="true">✓</span>
-                      )}
-                      <span>{option.text}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </motion.div>
-
-            <motion.div
-              className={`reset-card ${hasSelections ? 'has-changes' : ''} ${justReset ? 'is-reset' : ''}`}
-              {...CARD_ENTRANCE}
-              whileHover={CARD_HOVER}
-            >
+            {/* SUBMIT & RESET CARD */}
+            <div data-gsap-question>
+              <motion.div
+                className={`reset-card ${hasSelections ? 'has-changes' : ''} ${justReset ? 'is-reset' : ''}`}
+                whileHover={CARD_HOVER}
+              >
               <div className="reset-card-info">
                 <span className="reset-icon-badge" aria-hidden="true">
                   <svg
@@ -563,18 +880,18 @@ export default function Detection({ onBackHome }) {
                   </svg>
                 </span>
                 <div className="reset-card-copy">
-                  <p className="reset-card-title">Atur Ulang Pilihan</p>
+                  <p className="reset-card-title">Analisis &amp; Atur Ulang Pilihan</p>
                   <p className="reset-card-desc">
                     {justReset
                       ? 'Semua pilihan telah dikembalikan ke kondisi awal.'
                       : hasSelections
-                        ? `${progressMetrics.totalSelectedItems} pilihan sedang aktif dihitung di panel hasil.`
-                        : 'Semua parameter masih pada kondisi awal (default).'}
+                        ? `${progressMetrics.totalSelectedItems} kondisi sedang dihitung oleh sistem pakar.`
+                        : 'Pilih keluhan di atas lalu klik Analisis untuk melihat saran lengkap.'}
                   </p>
                 </div>
               </div>
 
-              <div className="reset-card-actions">
+              <div className="reset-card-actions form-action-buttons">
                 <motion.button
                   type="button"
                   className={`btn-reset ${hasSelections ? 'has-changes' : ''} ${justReset ? 'is-reset' : ''}`}
@@ -584,43 +901,29 @@ export default function Detection({ onBackHome }) {
                   whileTap={hasSelections ? { scale: 0.96 } : undefined}
                   transition={INTERACTIVE_SPRING}
                 >
-                  {justReset ? (
-                    <svg
-                      className="reset-btn-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  ) : (
-                    <svg
-                      className="reset-btn-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                      <path d="M3 3v5h5" />
-                    </svg>
-                  )}
-                  <span>{justReset ? 'Pilihan Direset' : 'Reset Pilihan'}</span>
+                  <span>{justReset ? 'Direset' : 'Reset'}</span>
+                </motion.button>
+
+                <motion.button
+                  type="submit"
+                  className="btn-submit-analysis"
+                  disabled={isLoading}
+                  whileHover={{ y: -2, scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={INTERACTIVE_SPRING}
+                >
+                  <span>{isLoading ? 'Menghitung...' : 'Analisis Risiko'}</span>
+                  <ArrowIcon />
                 </motion.button>
               </div>
-            </motion.div>
-          </div>
+              </motion.div>
+            </div>
+          </form>
 
-          <aside className="result-col">
+          {/* RIGHT STICKY COLUMN: KARTU SKOR & STATUS RISIKO */}
+          <aside className="result-col" ref={resultsAnchorRef}>
             <motion.div
-              className={`result-panel theme-${assessment.level}`}
+              className={`result-panel theme-${riskTone}`}
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
@@ -630,17 +933,17 @@ export default function Detection({ onBackHome }) {
                 <div>
                   <p className="result-overline">Skor Indikasi Risiko</p>
                   <motion.span
-                    key={assessment.score}
+                    key={skorPersentase}
                     className="result-score"
                     initial={{ scale: 0.92, opacity: 0.7 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                   >
-                    {assessment.score}%
+                    {skorPersentase}%
                   </motion.span>
                 </div>
-                <span className={`result-badge tone-${assessment.level}`}>
-                  {assessment.badgeText}
+                <span className={`result-badge tone-${riskTone}`}>
+                  Risiko {assessment.kategori_risiko}
                 </span>
               </div>
 
@@ -649,7 +952,7 @@ export default function Detection({ onBackHome }) {
                   <div className="result-meter-track" />
                   <motion.div
                     className="result-meter-marker"
-                    animate={{ left: `calc(${assessment.clampedMarker}% - 8px)` }}
+                    animate={{ left: `calc(${clampedMarker}% - 8px)` }}
                     transition={{ type: 'spring', stiffness: 180, damping: 22 }}
                   />
                 </div>
@@ -662,17 +965,33 @@ export default function Detection({ onBackHome }) {
 
               <div className="result-summary-block">
                 <div className="result-summary-head">
-                  <p className="result-section-label">Ringkasan Kondisi</p>
-                  <span className={`indication-pill tone-${assessment.level}`}>
-                    {assessment.dominantIndication}
+                  <p className="result-section-label">Ringkasan Hasil</p>
+                  <span className={`indication-pill tone-${riskTone}`}>
+                    {isLoading ? 'Memperbarui...' : '243 Aturan Mamdani'}
                   </span>
                 </div>
-                <p className="result-summary-text">{assessment.summary}</p>
-                <p className="result-drivers-text">{assessment.driversText}</p>
+                <p className="result-summary-text">{assessment.ringkasan_analisis}</p>
+              </div>
+
+              <div className="dominant-factors-block">
+                <p className="result-section-label">Faktor Dominan Terdeteksi</p>
+                {dominantDetails.length > 0 ? (
+                  <div className="dominant-chips-wrap">
+                    {dominantDetails.map((item) => (
+                      <span key={item.key} className={`dominant-chip tone-${riskTone}`}>
+                        {item.label} ({item.score}/10)
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="result-drivers-text">
+                    Belum ada faktor dengan skor tinggi (&ge; 5.0). Parameter Anda saat ini cenderung terkendali.
+                  </p>
+                )}
               </div>
 
               <AnimatePresence initial={false}>
-                {assessment.level === 'high' && (
+                {(assessment.peringatan_gejala_berat || assessment.kategori_risiko === 'Tinggi') && (
                   <motion.div
                     key="high-risk-alert"
                     className="high-risk-alert"
@@ -681,25 +1000,19 @@ export default function Detection({ onBackHome }) {
                     exit={{ opacity: 0, y: -8, scale: 0.97 }}
                     transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                   >
-                    <p className="high-risk-title">Peringatan Risiko Tinggi</p>
+                    <p className="high-risk-title">
+                      {assessment.peringatan_gejala_berat
+                        ? 'Tindakan Darurat Disarankan'
+                        : 'Peringatan Risiko Tinggi'}
+                    </p>
                     <p className="high-risk-text">
-                      Segera jadwalkan pemeriksaan ke dokter. Jika disertai demam tinggi,
-                      nyeri pinggang hebat, atau urin berdarah, kunjungi layanan gawat darurat.
+                      {assessment.peringatan_gejala_berat
+                        ? 'Segera periksakan diri ke IGD rumah sakit atau dokter terdekat karena terdapat tanda bahaya.'
+                        : 'Segera jadwalkan pemeriksaan ke dokter umum atau Sp.PD dalam 1–3 hari ke depan.'}
                     </p>
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              <div className="result-steps-block">
-                <p className={`result-steps-title tone-text-${assessment.level}`}>
-                  Saran Langkah Lanjut
-                </p>
-                <ul className="result-steps-list">
-                  {assessment.steps.map((step, idx) => (
-                    <li key={idx}>{step}</li>
-                  ))}
-                </ul>
-              </div>
             </motion.div>
 
             <motion.div
@@ -716,71 +1029,131 @@ export default function Detection({ onBackHome }) {
                 text="Catatan Medis"
               />
               <p className="medical-note-text">
-                Hasil ini merupakan skrining awal, bukan diagnosis dokter. Untuk
-                kepastian kesehatan ginjal Anda, lakukan pemeriksaan langsung bersama dokter.
+                Hasil ini merupakan skrining awal berbasis sistem pakar, bukan diagnosis dokter.
+                Untuk kepastian kesehatan ginjal Anda, lakukan pemeriksaan langsung bersama dokter.
               </p>
-            </motion.div>
-
-            <motion.div
-              className="references-card"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={SIDEBAR_CARD_HOVER}
-            >
-              <SplitWords
-                as="p"
-                className="references-title"
-                reveal="scroll"
-                text="Referensi Medis Resmi"
-              />
-              <div className="references-list">
-                <motion.a
-                  href="https://kdigo.org/guidelines/ckd-evaluation-and-management/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reference-link"
-                  whileHover={{ x: 4 }}
-                  transition={INTERACTIVE_SPRING}
-                >
-                  <span>KDIGO 2024 CKD Guideline</span>
-                  <span className="reference-open">
-                    <span>Buka</span>
-                    <ArrowIcon className="ref-arrow-icon" />
-                  </span>
-                </motion.a>
-                <motion.a
-                  href="https://uroweb.org/guidelines/urological-infections"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reference-link"
-                  whileHover={{ x: 4 }}
-                  transition={INTERACTIVE_SPRING}
-                >
-                  <span>EAU Guidelines on Urological Infections 2024</span>
-                  <span className="reference-open">
-                    <span>Buka</span>
-                    <ArrowIcon className="ref-arrow-icon" />
-                  </span>
-                </motion.a>
-                <motion.a
-                  href="https://uroweb.org/guidelines/urolithiasis"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reference-link"
-                  whileHover={{ x: 4 }}
-                  transition={INTERACTIVE_SPRING}
-                >
-                  <span>EAU Guidelines on Urolithiasis 2025</span>
-                  <span className="reference-open">
-                    <span>Buka</span>
-                    <ArrowIcon className="ref-arrow-icon" />
-                  </span>
-                </motion.a>
-              </div>
             </motion.div>
           </aside>
         </div>
+
+        {/* BAGIAN ARTIKEL & TIPS TERKAIT HASIL PEMERIKSAAN ANDA (MUNCUL SETELAH KUESIONER DIISI) */}
+        <AnimatePresence initial={false}>
+          {hasCompletedQuestionnaire ? (
+            <motion.section
+              key="artikel-terkait-section"
+              className="tips-section"
+              aria-labelledby="tips-heading"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="tips-section-header">
+                <div>
+                  <span className="pill-tag pill-yellow">Edukasi &amp; Artikel Sumber Indonesia</span>
+                  <h2 id="tips-heading" className="tips-section-title">
+                    Artikel &amp; Tips Terkait Hasil Pemeriksaan Anda
+                  </h2>
+                  <p className="tips-section-lead">
+                    Kurasi artikel medis berbahasa Indonesia (Alodokter, Halodoc, &amp; Kemenkes RI) yang disaring otomatis sesuai tingkat risiko{' '}
+                    <strong>{assessment.kategori_risiko}</strong> dan keluhan dominan Anda.
+                  </p>
+                </div>
+              </div>
+
+              <div className="tips-grid">
+                {artikelTerkait.map((article, idx) => {
+                  const badgeTone = getActionBadgeTone(article.kategori_artikel);
+                  return (
+                    <motion.article
+                      key={`${article.url_artikel || article.judul}-${idx}`}
+                      className="tip-card"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.4, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                      whileHover={CARD_HOVER}
+                      whileTap={{ scale: 0.99 }}
+                    >
+                      <div className="tip-card-top">
+                        <div className="tip-badges-group">
+                          <span className={`tip-action-badge tone-${badgeTone}`}>
+                            {article.kategori_artikel}
+                          </span>
+                          {article.is_realtime && (
+                            <span className="live-source-badge" title="Artikel diambil real-time dari API medis resmi">
+                              <span className="live-source-dot" aria-hidden="true" />
+                              Live Source
+                            </span>
+                          )}
+                        </div>
+                        <span className="tip-source-tag">{article.sumber_media}</span>
+                      </div>
+
+                      <h3 className="tip-card-title">{article.judul}</h3>
+                      <p className="tip-card-desc">{article.ringkasan_tips}</p>
+
+                      <div className="tip-card-footer">
+                        <motion.a
+                          href={article.url_artikel}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tip-external-btn"
+                          whileHover={{ x: 2 }}
+                          whileTap={{ scale: 0.98 }}
+                          transition={INTERACTIVE_SPRING}
+                        >
+                          <span>Baca Artikel Selengkapnya</span>
+                          <ArrowIcon className="ref-arrow-icon" />
+                        </motion.a>
+                      </div>
+                    </motion.article>
+                  );
+                })}
+              </div>
+            </motion.section>
+          ) : (
+            <motion.div
+              key="artikel-terkait-placeholder"
+              className="articles-placeholder-banner"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.35 }}
+            >
+              <span className="pill-tag pill-yellow">Rekomendasi Artikel Personal</span>
+              <p className="articles-placeholder-text">
+                Isi salah satu pertanyaan kuesioner di atas atau klik <strong>Analisis Risiko</strong> untuk menampilkan daftar{' '}
+                <strong>Artikel &amp; Tips Terkait Hasil Pemeriksaan Anda</strong> secara real-time.
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* KARTU NAVIGASI KE HALAMAN DETAIL PERHITUNGAN FUZZY MAMDANI */}
+        <section className="fuzzy-accordion-section" aria-label="Detail Perhitungan Fuzzy Mamdani" data-gsap-reveal>
+          <motion.button
+            type="button"
+            className="fuzzy-accordion-toggle fuzzy-direct-link-card"
+            onClick={() => onOpenFuzzyDetail?.()}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.995 }}
+            transition={INTERACTIVE_SPRING}
+          >
+            <div className="fuzzy-toggle-copy">
+              <span className="fuzzy-toggle-pill">Transparansi Sistem Pakar</span>
+              <span className="fuzzy-toggle-title">
+                Lihat Detail Perhitungan Fuzzy Mamdani
+              </span>
+              <span className="fuzzy-toggle-meta">
+                5 Variabel Input &middot; {assessment.total_rules || 243} Basis Aturan &middot;{' '}
+                {(assessment.fired_rules || []).length} Aturan Terpicu &middot; Centroid {skorPersentase}%
+              </span>
+            </div>
+            <span className="fuzzy-toggle-chevron fuzzy-direct-arrow" aria-hidden="true">
+              <ArrowIcon className="ref-arrow-icon" />
+            </span>
+          </motion.button>
+        </section>
       </div>
     </section>
   );
