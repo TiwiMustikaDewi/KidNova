@@ -44,6 +44,7 @@ export default function App() {
 
   const isNavigatingRef = useRef(false);
   const lenisRef = useRef(null);
+  const scrollProgressRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -59,7 +60,12 @@ export default function App() {
     });
 
     lenisRef.current = lenis;
-    lenis.on('scroll', ScrollTrigger.update);
+    lenis.on('scroll', ({ progress }) => {
+      ScrollTrigger.update();
+      if (scrollProgressRef.current) {
+        scrollProgressRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, progress || 0))})`;
+      }
+    });
 
     const updateLenis = (time) => {
       lenis.raf(time * 1000);
@@ -76,6 +82,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (scrollProgressRef.current) {
+      scrollProgressRef.current.style.transform = 'scaleX(0)';
+    }
     const rafId = requestAnimationFrame(() => {
       lenisRef.current?.resize();
       ScrollTrigger.refresh();
@@ -163,6 +172,10 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
         />
+
+        <div className="scroll-progress-track" aria-hidden="true">
+          <div ref={scrollProgressRef} className="scroll-progress-fill" />
+        </div>
 
         <main className="main-content">
           {currentView === 'home' && (

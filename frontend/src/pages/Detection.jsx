@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
+import AnimatedNumber from '../components/AnimatedNumber';
 import ArrowIcon from '../components/ArrowIcon';
+import PrintScreeningReport from '../components/PrintScreeningReport';
 import SplitWords from '../components/SplitWords';
 import {
   assessKidneyRisk,
@@ -415,6 +417,25 @@ export default function Detection({
     return () => clearTimeout(timer);
   }, [hasCompletedQuestionnaire]);
 
+  const handleExportPdf = () => {
+    const previousTitle = document.title;
+    const today = new Date().toISOString().slice(0, 10);
+    document.title = `Ringkasan-Skrining-KidNova-${today}`;
+
+    let restored = false;
+    const restoreTitle = () => {
+      if (!restored) {
+        restored = true;
+        document.title = previousTitle;
+        window.removeEventListener('afterprint', restoreTitle);
+      }
+    };
+
+    window.addEventListener('afterprint', restoreTitle);
+    window.print();
+    setTimeout(restoreTitle, 1500);
+  };
+
   const riskTone = getToneFromRisk(assessment.kategori_risiko);
   const skorPersentase = assessment.skor_persentase ?? assessment.skor_risiko ?? 0;
   const clampedMarker = Math.max(3, Math.min(97, skorPersentase));
@@ -686,13 +707,13 @@ export default function Detection({
                         onClick={() =>
                           toggleMultiOption(option.id, selectedUrine, setSelectedUrine)
                         }
-                        whileHover={{ y: -2, scale: 1.03 }}
-                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ y: -2, scale: 1.015 }}
+                        whileTap={{ scale: 0.98 }}
                         transition={INTERACTIVE_SPRING}
                       >
-                        {isActive && (
-                          <span className="pill-check" aria-hidden="true">&#10003;</span>
-                        )}
+                        <span className={`pill-check ${isActive ? 'is-checked' : ''}`} aria-hidden="true">
+                          {isActive ? '\u2713' : ''}
+                        </span>
                         <span>{option.text}</span>
                       </motion.button>
                     );
@@ -738,13 +759,13 @@ export default function Detection({
                         onClick={() =>
                           toggleMultiOption(option.id, selectedBody, setSelectedBody)
                         }
-                        whileHover={{ y: -2, scale: 1.03 }}
-                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ y: -2, scale: 1.015 }}
+                        whileTap={{ scale: 0.98 }}
                         transition={INTERACTIVE_SPRING}
                       >
-                        {isActive && (
-                          <span className="pill-check" aria-hidden="true">&#10003;</span>
-                        )}
+                        <span className={`pill-check ${isActive ? 'is-checked' : ''}`} aria-hidden="true">
+                          {isActive ? '\u2713' : ''}
+                        </span>
                         <span>{option.text}</span>
                       </motion.button>
                     );
@@ -790,13 +811,13 @@ export default function Detection({
                         onClick={() =>
                           toggleMultiOption(option.id, selectedHistory, setSelectedHistory)
                         }
-                        whileHover={{ y: -2, scale: 1.03 }}
-                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ y: -2, scale: 1.015 }}
+                        whileTap={{ scale: 0.98 }}
                         transition={INTERACTIVE_SPRING}
                       >
-                        {isActive && (
-                          <span className="pill-check" aria-hidden="true">&#10003;</span>
-                        )}
+                        <span className={`pill-check ${isActive ? 'is-checked' : ''}`} aria-hidden="true">
+                          {isActive ? '\u2713' : ''}
+                        </span>
                         <span>{option.text}</span>
                       </motion.button>
                     );
@@ -933,13 +954,12 @@ export default function Detection({
                 <div>
                   <p className="result-overline">Skor Indikasi Risiko</p>
                   <motion.span
-                    key={skorPersentase}
                     className="result-score"
-                    initial={{ scale: 0.92, opacity: 0.7 }}
+                    initial={{ scale: 0.94, opacity: 0.85 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 24 }}
                   >
-                    {skorPersentase}%
+                    <AnimatedNumber value={skorPersentase} suffix="%" />
                   </motion.span>
                 </div>
                 <span className={`result-badge tone-${riskTone}`}>
@@ -1013,6 +1033,33 @@ export default function Detection({
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              <div className="result-pdf-actions">
+                <motion.button
+                  type="button"
+                  className="btn-export-pdf"
+                  onClick={handleExportPdf}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={INTERACTIVE_SPRING}
+                >
+                  <svg
+                    className="pdf-btn-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9V2h12v7" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  <span>Simpan / Cetak Ringkasan PDF</span>
+                </motion.button>
+              </div>
             </motion.div>
 
             <motion.div
@@ -1035,6 +1082,32 @@ export default function Detection({
             </motion.div>
           </aside>
         </div>
+
+        {/* KARTU NAVIGASI KE HALAMAN DETAIL PERHITUNGAN FUZZY MAMDANI */}
+        <section className="fuzzy-accordion-section" aria-label="Detail Perhitungan Fuzzy Mamdani" data-gsap-reveal>
+          <motion.button
+            type="button"
+            className="fuzzy-accordion-toggle fuzzy-direct-link-card"
+            onClick={() => onOpenFuzzyDetail?.()}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.995 }}
+            transition={INTERACTIVE_SPRING}
+          >
+            <div className="fuzzy-toggle-copy">
+              <span className="fuzzy-toggle-pill">Transparansi Sistem Pakar</span>
+              <span className="fuzzy-toggle-title">
+                Lihat Detail Perhitungan Fuzzy Mamdani
+              </span>
+              <span className="fuzzy-toggle-meta">
+                5 Variabel Input &middot; {assessment.total_rules || 243} Basis Aturan &middot;{' '}
+                {(assessment.fired_rules || []).length} Aturan Terpicu &middot; Centroid {skorPersentase}%
+              </span>
+            </div>
+            <span className="fuzzy-toggle-chevron fuzzy-direct-arrow" aria-hidden="true">
+              <ArrowIcon className="ref-arrow-icon" />
+            </span>
+          </motion.button>
+        </section>
 
         {/* BAGIAN ARTIKEL & TIPS TERKAIT HASIL PEMERIKSAAN ANDA (MUNCUL SETELAH KUESIONER DIISI) */}
         <AnimatePresence initial={false}>
@@ -1128,33 +1201,19 @@ export default function Detection({
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* KARTU NAVIGASI KE HALAMAN DETAIL PERHITUNGAN FUZZY MAMDANI */}
-        <section className="fuzzy-accordion-section" aria-label="Detail Perhitungan Fuzzy Mamdani" data-gsap-reveal>
-          <motion.button
-            type="button"
-            className="fuzzy-accordion-toggle fuzzy-direct-link-card"
-            onClick={() => onOpenFuzzyDetail?.()}
-            whileHover={{ y: -3 }}
-            whileTap={{ scale: 0.995 }}
-            transition={INTERACTIVE_SPRING}
-          >
-            <div className="fuzzy-toggle-copy">
-              <span className="fuzzy-toggle-pill">Transparansi Sistem Pakar</span>
-              <span className="fuzzy-toggle-title">
-                Lihat Detail Perhitungan Fuzzy Mamdani
-              </span>
-              <span className="fuzzy-toggle-meta">
-                5 Variabel Input &middot; {assessment.total_rules || 243} Basis Aturan &middot;{' '}
-                {(assessment.fired_rules || []).length} Aturan Terpicu &middot; Centroid {skorPersentase}%
-              </span>
-            </div>
-            <span className="fuzzy-toggle-chevron fuzzy-direct-arrow" aria-hidden="true">
-              <ArrowIcon className="ref-arrow-icon" />
-            </span>
-          </motion.button>
-        </section>
       </div>
+
+      <PrintScreeningReport
+        assessment={assessment}
+        bpValue={bpValue}
+        bpUnknown={bpUnknown}
+        painScore={painScore}
+        selectedUrine={selectedUrine}
+        selectedBody={selectedBody}
+        selectedHistory={selectedHistory}
+        selectedRedFlags={selectedRedFlags}
+        tips={tipsRekomendasi.length > 0 ? tipsRekomendasi : artikelTerkait}
+      />
     </section>
   );
 }

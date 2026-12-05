@@ -49,7 +49,7 @@ export default function Footer({ onNavigate }) {
             &copy; 2026 KidNova &middot; Sistem Pakar Deteksi Dini &amp; Edukasi Risiko Ginjal
           </p>
           <p className="footer-note">
-            Referensi: Kemenkes RI, KDIGO 2024, PERNEFRI, IAUI &amp; WHO. Bukan pengganti diagnosis dokter.
+            Referensi Klinis: KDIGO 2024 &amp; SCORED (Bang et al., 2007). Bukan pengganti diagnosis dokter.
           </p>
         </div>
       </div>

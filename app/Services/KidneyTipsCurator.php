@@ -59,29 +59,15 @@ class KidneyTipsCurator
                 'kode' => 'KDIGO 2024',
                 'judul' => 'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease',
                 'penerbit' => 'Kidney Disease: Improving Global Outcomes (KDIGO)',
-                'peran' => 'Rujukan evaluasi gejala klinis, klasifikasi tekanan darah (Ch. 3.1), skrining albuminuria/eGFR (Ch. 1.1–1.2), dan tanda bahaya medis (Ch. 5.1).',
+                'peran' => 'Rujukan klasifikasi tekanan darah (Ch. 3.4 Rec. 3.4.1), skrining albuminuria/eGFR (Ch. 1.3), gejala uremik (Ch. 5.2 Fig. 49), serta riwayat risiko & tanda bahaya (Ch. 1.1 Table 5, Ch. 4.1.3, Ch. 5.1).',
                 'url' => 'https://kdigo.org/guidelines/ckd-evaluation-and-management/',
-            ],
-            [
-                'kode' => 'Kemenkes RI (PNPK PGK & P2PTM)',
-                'judul' => 'PNPK Tata Laksana Penyakit Ginjal Kronik (2023) & Pedoman Pengendalian Hipertensi P2PTM',
-                'penerbit' => 'Kementerian Kesehatan Republik Indonesia',
-                'peran' => 'Rujukan klasifikasi hipertensi, faktor risiko metabolik, pembatasan natrium harian (<2 g natrium / ±1 sdt garam), dan edukasi GERMAS.',
-                'url' => 'https://p2ptm.kemkes.go.id',
             ],
             [
                 'kode' => 'SCORED (Bang et al., 2007)',
                 'judul' => 'Screening for Occult Renal Disease (SCORED): Development and Validation of a Simple Questionnaire',
                 'penerbit' => 'Archives of Internal Medicine, 167(4): 374–381',
-                'peran' => 'Rujukan pembobotan klinis faktor usia, hipertensi, diabetes, keluhan berkemih, dan gejala sistemik tubuh (Table 2).',
+                'peran' => 'Rujukan pembobotan klinis faktor usia, hipertensi, diabetes, keluhan berkemih (proteinuria), dan gejala sistemik tubuh (Table 2).',
                 'url' => 'https://doi.org/10.1001/archinte.167.4.374',
-            ],
-            [
-                'kode' => 'National Kidney Foundation',
-                'judul' => 'Kidney Risk Quiz & Patient Kidney Health Prevention Guide',
-                'penerbit' => 'National Kidney Foundation (NKF)',
-                'peran' => 'Rujukan skrining mandiri riwayat kesehatan keluarga, penggunaan NSAID, dan langkah pencegahan penyakit ginjal.',
-                'url' => 'https://www.kidney.org/kidney-quiz',
             ],
         ];
     }

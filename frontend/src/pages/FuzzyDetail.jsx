@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion } from 'motion/react';
+import AnimatedNumber from '../components/AnimatedNumber';
 import ArrowIcon from '../components/ArrowIcon';
 import FuzzyProcessPanel from '../components/FuzzyProcessPanel';
 import SplitWords from '../components/SplitWords';
@@ -132,7 +133,9 @@ export default function FuzzyDetail({ assessment, onBackToDetection }) {
           >
             <div className="fuzzy-detail-stat">
               <span className="fuzzy-detail-stat-label">Skor Centroid</span>
-              <strong className="fuzzy-detail-stat-value">{skorPersentase}%</strong>
+              <strong className="fuzzy-detail-stat-value">
+                <AnimatedNumber value={skorPersentase} suffix="%" />
+              </strong>
             </div>
             <div className="fuzzy-detail-stat">
               <span className="fuzzy-detail-stat-label">Kategori</span>

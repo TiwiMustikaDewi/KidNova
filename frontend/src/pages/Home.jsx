@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
 import ArrowIcon from '../components/ArrowIcon';
+import HydrationUrineWidget from '../components/HydrationUrineWidget';
 import KidNovaBot from '../components/KidNovaBot';
 import SplitWords from '../components/SplitWords';
 import './Home.css';
@@ -107,9 +108,9 @@ const HOW_IT_WORKS_STEPS = [
     guide: [
       'Lihat ringkasan status risiko (Rendah, Sedang, Tinggi, atau Darurat).',
       'Ikuti saran pemeriksaan medis yang relevan untuk dibawa saat konsultasi dokter.',
-      'Pelajari artikel resmi dari Kemenkes RI, PERNEFRI, IAUI, dan KDIGO.'
+      'Pelajari dasar klinis dari KDIGO 2024 dan SCORED (Bang et al., 2007) beserta artikel edukasi terkait.'
     ],
-    tag: 'KDIGO & Kemenkes RI'
+    tag: 'KDIGO 2024 & SCORED 2007'
   }
 ];
 
@@ -682,6 +683,9 @@ export default function Home({ onStartCheck, onNavigateSection }) {
         </div>
       </div>
 
+      {/* 2B. SECTION: PANDUAN WARNA URINE & TARGET HIDRASI INTERAKTIF */}
+      <HydrationUrineWidget onStartCheck={onStartCheck} />
+
       {/* 3. SECTION: CARA KERJA KIDNOVA */}
       <div id="cara-kerja" className="section-block section-border">
         <div className="container">
@@ -1001,20 +1005,12 @@ export default function Home({ onStartCheck, onNavigateSection }) {
 
                     <div className="about-authority-grid" data-gsap-chips>
                       <motion.div className="authority-chip" whileHover={CHIP_HOVER}>
-                        <span className="authority-code">Kemenkes RI</span>
-                        <span className="authority-sub">PNPK PGK &amp; P2PTM</span>
-                      </motion.div>
-                      <motion.div className="authority-chip" whileHover={CHIP_HOVER}>
                         <span className="authority-code">KDIGO 2024</span>
                         <span className="authority-sub">Global CKD Guideline</span>
                       </motion.div>
                       <motion.div className="authority-chip" whileHover={CHIP_HOVER}>
-                        <span className="authority-code">PERNEFRI &amp; IAUI</span>
-                        <span className="authority-sub">Konsensus Nefrologi</span>
-                      </motion.div>
-                      <motion.div className="authority-chip" whileHover={CHIP_HOVER}>
-                        <span className="authority-code">WHO &amp; NKF</span>
-                        <span className="authority-sub">Kidney Risk &amp; SCORED</span>
+                        <span className="authority-code">SCORED 2007</span>
+                        <span className="authority-sub">Bang et al. (Arch Intern Med)</span>
                       </motion.div>
                     </div>
                   </div>

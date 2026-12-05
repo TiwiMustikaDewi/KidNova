@@ -26,7 +26,7 @@ class KidneyFuzzyEngine:
             "label": "Tekanan Darah",
             "terms": ["normal", "waspada", "tinggi"],
             "term_labels": {"normal": "Normal", "waspada": "Waspada", "tinggi": "Tinggi"},
-            "citation": "Klasifikasi Hipertensi P2PTM Kemenkes RI & KDIGO 2024 Chapter 3.1",
+            "citation": "KDIGO 2024 Chapter 3.4 (Rec. 3.4.1) & SCORED Table 2",
         },
         {
             "key": "nyeri_pinggang",
@@ -34,7 +34,7 @@ class KidneyFuzzyEngine:
             "label": "Nyeri Pinggang",
             "terms": ["ringan", "sedang", "berat"],
             "term_labels": {"ringan": "Ringan", "sedang": "Sedang", "berat": "Berat"},
-            "citation": "Evaluasi Gejala Nyeri Pinggang / Kolik Ginjal",
+            "citation": "KDIGO 2024 Chapter 5.2 (Fig. 49) — Evaluasi Nyeri Pinggang",
         },
         {
             "key": "keluhan_bak",
@@ -42,7 +42,7 @@ class KidneyFuzzyEngine:
             "label": "Keluhan Buang Air Kecil",
             "terms": ["ringan", "sedang", "berat"],
             "term_labels": {"ringan": "Ringan", "sedang": "Sedang", "berat": "Berat"},
-            "citation": "KDIGO 2024 Chapter 1.2 & SCORED Table 2",
+            "citation": "KDIGO 2024 Chapter 1.3 (Albuminuria) & SCORED Table 2",
         },
         {
             "key": "kondisi_tubuh",
@@ -50,7 +50,7 @@ class KidneyFuzzyEngine:
             "label": "Kondisi Tubuh",
             "terms": ["ringan", "sedang", "berat"],
             "term_labels": {"ringan": "Ringan", "sedang": "Sedang", "berat": "Berat"},
-            "citation": "PNPK PGK Kemenkes RI 2023 Bab II & SCORED Table 2",
+            "citation": "KDIGO 2024 Chapter 5.2 (Fig. 49) & SCORED Table 2",
         },
         {
             "key": "riwayat_kesehatan",
@@ -58,7 +58,7 @@ class KidneyFuzzyEngine:
             "label": "Riwayat Kesehatan",
             "terms": ["rendah", "sedang", "tinggi"],
             "term_labels": {"rendah": "Rendah", "sedang": "Sedang", "tinggi": "Tinggi"},
-            "citation": "KDIGO 2024 Chapter 1.1, PNPK PGK 2023, & NKF Kidney Risk Quiz",
+            "citation": "KDIGO 2024 Chapter 1.1 (Table 5), Chapter 4.1.3 & SCORED Table 2",
         },
     ]
 

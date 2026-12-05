@@ -70,35 +70,35 @@ const VARIABLE_DEFS = [
     label: 'Tekanan Darah',
     terms: ['normal', 'waspada', 'tinggi'],
     term_labels: { normal: 'Normal', waspada: 'Waspada', tinggi: 'Tinggi' },
-    citation: 'Klasifikasi Hipertensi P2PTM Kemenkes RI & KDIGO 2024 Chapter 3.1'
+    citation: 'KDIGO 2024 Chapter 3.4 (Rec. 3.4.1) & SCORED Table 2'
   },
   {
     key: 'nyeri_pinggang',
     label: 'Nyeri Pinggang',
     terms: ['ringan', 'sedang', 'berat'],
     term_labels: { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat' },
-    citation: 'Evaluasi Gejala Nyeri Pinggang / Kolik Ginjal'
+    citation: 'KDIGO 2024 Chapter 5.2 (Fig. 49) — Evaluasi Nyeri Pinggang'
   },
   {
     key: 'keluhan_bak',
     label: 'Keluhan Buang Air Kecil',
     terms: ['ringan', 'sedang', 'berat'],
     term_labels: { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat' },
-    citation: 'KDIGO 2024 Chapter 1.2 & SCORED Table 2'
+    citation: 'KDIGO 2024 Chapter 1.3 (Albuminuria) & SCORED Table 2'
   },
   {
     key: 'kondisi_tubuh',
     label: 'Kondisi Tubuh',
     terms: ['ringan', 'sedang', 'berat'],
     term_labels: { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat' },
-    citation: 'PNPK PGK Kemenkes RI 2023 Bab II & SCORED Table 2'
+    citation: 'KDIGO 2024 Chapter 5.2 (Fig. 49) & SCORED Table 2'
   },
   {
     key: 'riwayat_kesehatan',
     label: 'Riwayat Kesehatan',
     terms: ['rendah', 'sedang', 'tinggi'],
     term_labels: { rendah: 'Rendah', sedang: 'Sedang', tinggi: 'Tinggi' },
-    citation: 'KDIGO 2024 Chapter 1.1, PNPK PGK 2023, & NKF Kidney Risk Quiz'
+    citation: 'KDIGO 2024 Chapter 1.1 (Table 5), Chapter 4.1.3 & SCORED Table 2'
   }
 ];
 
@@ -129,29 +129,15 @@ const DEFAULT_REFERENCES = [
     kode: 'KDIGO 2024',
     judul: 'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease',
     penerbit: 'Kidney Disease: Improving Global Outcomes (KDIGO)',
-    peran: 'Rujukan evaluasi gejala klinis, klasifikasi tekanan darah (Ch. 3.1), skrining albuminuria/eGFR (Ch. 1.1–1.2), dan tanda bahaya medis (Ch. 5.1).',
+    peran: 'Rujukan klasifikasi tekanan darah (Ch. 3.4 Rec. 3.4.1), skrining albuminuria/eGFR (Ch. 1.3), gejala uremik (Ch. 5.2 Fig. 49), serta riwayat risiko & tanda bahaya (Ch. 1.1 Table 5, Ch. 4.1.3, Ch. 5.1).',
     url: 'https://kdigo.org/guidelines/ckd-evaluation-and-management/'
-  },
-  {
-    kode: 'Kemenkes RI (PNPK PGK & P2PTM)',
-    judul: 'PNPK Tata Laksana Penyakit Ginjal Kronik (2023) & Pedoman Pengendalian Hipertensi P2PTM',
-    penerbit: 'Kementerian Kesehatan Republik Indonesia',
-    peran: 'Rujukan klasifikasi hipertensi, pembatasan natrium harian (<2 g natrium / ±1 sdt garam), dan edukasi GERMAS.',
-    url: 'https://p2ptm.kemkes.go.id'
   },
   {
     kode: 'SCORED (Bang et al., 2007)',
     judul: 'Screening for Occult Renal Disease (SCORED): Development and Validation of a Simple Questionnaire',
     penerbit: 'Archives of Internal Medicine, 167(4): 374–381',
-    peran: 'Rujukan pembobotan klinis faktor usia, hipertensi, diabetes, keluhan berkemih, dan gejala sistemik tubuh (Table 2).',
+    peran: 'Rujukan pembobotan klinis faktor usia, hipertensi, diabetes, keluhan berkemih (proteinuria), dan gejala sistemik tubuh (Table 2).',
     url: 'https://doi.org/10.1001/archinte.167.4.374'
-  },
-  {
-    kode: 'National Kidney Foundation',
-    judul: 'Kidney Risk Quiz & Patient Kidney Health Prevention Guide',
-    penerbit: 'National Kidney Foundation (NKF)',
-    peran: 'Rujukan skrining mandiri riwayat kesehatan keluarga, penggunaan NSAID, dan langkah pencegahan penyakit ginjal.',
-    url: 'https://www.kidney.org/kidney-quiz'
   }
 ];
 
