@@ -1,7 +1,7 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import ArrowIcon from '../components/ArrowIcon';
 import KidNovaBot from '../components/KidNovaBot';
 import SplitWords from '../components/SplitWords';
@@ -32,8 +32,153 @@ const BTN_SPRING = {
   damping: 26
 };
 
+const DISEASE_CARDS = [
+  {
+    id: 'pgk',
+    badge: 'Berkembang Perlahan',
+    badgeClass: 'badge-blue',
+    title: 'Penyakit Ginjal Kronis (PGK)',
+    description:
+      'Penurunan fungsi ginjal bertahap jangka panjang, sering dipicu hipertensi atau diabetes.',
+    labelType: 'blue',
+    chips: ['Mudah Lelah', 'Kaki / Wajah Bengkak', 'Urine Berbusa', 'Tensi Tinggi']
+  },
+  {
+    id: 'isk',
+    badge: 'Perlu Penanganan Cepat',
+    badgeClass: 'badge-yellow',
+    title: 'Infeksi Saluran Kemih (ISK)',
+    description:
+      'Infeksi bakteri pada saluran kemih yang dapat naik ke ginjal bila tidak segera ditangani.',
+    labelType: 'yellow',
+    chips: ['Perih Saat BAK', 'Anyang-Anyangan', 'Urine Keruh', 'Demam Menggigil']
+  },
+  {
+    id: 'batu',
+    badge: 'Nyeri Tajam Mendadak',
+    badgeClass: 'badge-red',
+    title: 'Batu Ginjal (Nefrolitiasis)',
+    description:
+      'Endapan mineral mengeras di saluran kemih akibat kurang cairan dan menghambat aliran urine.',
+    labelType: 'red',
+    chips: ['Nyeri Pinggang Tajam', 'Urine Kemerahan', 'Mual & Muntah']
+  }
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    num: '1',
+    code: '01',
+    tone: 'blue',
+    badge: 'Langkah 01 · Input Keluhan',
+    title: 'Isi Keluhan Harian',
+    description:
+      'Pilih kondisi tensi, nyeri pinggang, keluhan BAK, fisik tubuh, dan riwayat kesehatan Anda.',
+    guide: [
+      'Geser slider tekanan darah atau centang jika belum mengetahui angka pastinya.',
+      'Pilih tingkat nyeri pinggang serta keluhan buang air kecil dan kondisi tubuh.',
+      'Tandai tanda bahaya darurat bila mengalami gejala berat mendadak.'
+    ],
+    tag: '5 Faktor + Tanda Bahaya'
+  },
+  {
+    num: '2',
+    code: '02',
+    tone: 'yellow',
+    badge: 'Langkah 02 · Penalaran AI',
+    title: 'Analisis Fuzzy Mamdani',
+    description:
+      'Mesin pakar mengevaluasi 243 kombinasi aturan dan menghitung titik berat risiko (0–100%).',
+    guide: [
+      'Setiap input diubah menjadi derajat keanggotaan ringan, sedang, dan berat.',
+      'Sistem menjalankan inferensi aturan klinis Min–Max secara transparan.',
+      'Defuzzifikasi Centroid menghasilkan skor risiko yang presisi dan terukur.'
+    ],
+    tag: 'Transparan & Visual'
+  },
+  {
+    num: '3',
+    code: '03',
+    tone: 'red',
+    badge: 'Langkah 03 · Tindak Lanjut',
+    title: 'Tips & Rujukan Klinis',
+    description:
+      'Dapatkan status risiko, langkah pencegahan atau penanganan praktis, dan tautan artikel resmi.',
+    guide: [
+      'Lihat ringkasan status risiko (Rendah, Sedang, Tinggi, atau Darurat).',
+      'Ikuti saran pemeriksaan medis yang relevan untuk dibawa saat konsultasi dokter.',
+      'Pelajari artikel resmi dari Kemenkes RI, PERNEFRI, IAUI, dan KDIGO.'
+    ],
+    tag: 'KDIGO & Kemenkes RI'
+  }
+];
+
 export default function Home({ onStartCheck, onNavigateSection }) {
   const containerRef = useRef(null);
+  const carouselViewportRef = useRef(null);
+  const firstSlideRef = useRef(null);
+  const lastStepScrollProgressRef = useRef(-1);
+  const [activeDisease, setActiveDisease] = useState(1);
+  const [activeWorkStep, setActiveWorkStep] = useState(0);
+  const [carouselMetrics, setCarouselMetrics] = useState({
+    viewportWidth: 1000,
+    cardWidth: 500,
+    gap: 24
+  });
+
+  const measureCarousel = useCallback(() => {
+    const viewportEl = carouselViewportRef.current;
+    const slideEl = firstSlideRef.current;
+    if (!viewportEl || !slideEl) return;
+
+    const trackEl = slideEl.parentElement;
+    const computedGap = trackEl
+      ? parseFloat(window.getComputedStyle(trackEl).columnGap || window.getComputedStyle(trackEl).gap || '24')
+      : 24;
+
+    setCarouselMetrics({
+      viewportWidth: viewportEl.clientWidth,
+      cardWidth: slideEl.offsetWidth,
+      gap: Number.isNaN(computedGap) ? 24 : computedGap
+    });
+  }, []);
+
+  useEffect(() => {
+    measureCarousel();
+    const viewportEl = carouselViewportRef.current;
+    let observer;
+    if (viewportEl && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measureCarousel);
+      observer.observe(viewportEl);
+    }
+    window.addEventListener('resize', measureCarousel);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measureCarousel);
+    };
+  }, [measureCarousel]);
+
+  const handlePrevDisease = () => {
+    setActiveDisease((prev) => (prev > 0 ? prev - 1 : DISEASE_CARDS.length - 1));
+  };
+
+  const handleNextDisease = () => {
+    setActiveDisease((prev) => (prev < DISEASE_CARDS.length - 1 ? prev + 1 : 0));
+  };
+
+  const handleDiseaseDragEnd = (_event, info) => {
+    const swipeThreshold = 48;
+    const velocityThreshold = 280;
+    if (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) {
+      setActiveDisease((prev) => Math.min(DISEASE_CARDS.length - 1, prev + 1));
+    } else if (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) {
+      setActiveDisease((prev) => Math.max(0, prev - 1));
+    }
+  };
+
+  const stepSize = carouselMetrics.cardWidth + carouselMetrics.gap;
+  const centerOffset = (carouselMetrics.viewportWidth - carouselMetrics.cardWidth) / 2;
+  const targetTrackX = centerOffset - activeDisease * stepSize;
 
   useLayoutEffect(() => {
     const root = containerRef.current;
@@ -249,24 +394,27 @@ export default function Home({ onStartCheck, onNavigateSection }) {
         });
       });
 
-      // 9. Connector Line Draw-In for Cara Kerja Steps
-      const connector = root.querySelector('.steps-connector-line');
-      if (connector) {
-        gsap.fromTo(
-          connector,
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            duration: 1.0,
-            ease: 'power2.out',
-            transformOrigin: 'left center',
-            scrollTrigger: {
-              trigger: connector,
-              start: 'top 85%',
-              toggleActions: 'play none none reverse'
+      // 9. Interactive Cara Kerja ScrollTrigger Progression (Starts at Step 1 on enter, advances 1 -> 2 -> 3)
+      const caraKerjaSection = root.querySelector('#cara-kerja');
+      if (caraKerjaSection) {
+        ScrollTrigger.create({
+          trigger: caraKerjaSection,
+          start: 'top 20%',
+          end: 'bottom 35%',
+          onEnter: () => {
+            lastStepScrollProgressRef.current = 0;
+            setActiveWorkStep(0);
+          },
+          onUpdate: (self) => {
+            if (Math.abs(self.progress - lastStepScrollProgressRef.current) < 0.015) {
+              return;
             }
+            lastStepScrollProgressRef.current = self.progress;
+            const nextIdx =
+              self.progress < 0.38 ? 0 : self.progress < 0.72 ? 1 : 2;
+            setActiveWorkStep((prev) => (prev !== nextIdx ? nextIdx : prev));
           }
-        );
+        });
       }
 
       // 10. Subtle Scroll Parallax for Decorative Orbs
@@ -368,7 +516,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
       {/* 2. SECTION: MENGENAL PENYAKIT GINJAL */}
       <div id="mengenal-ginjal" className="section-block section-surface section-border">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header section-header-center">
             <span className="section-pill pill-white-blue">Edukasi Dasar</span>
             <SplitWords
               as="h2"
@@ -381,102 +529,117 @@ export default function Home({ onStartCheck, onNavigateSection }) {
             </p>
           </div>
 
-          <div className="edu-grid" data-gsap-stagger-grid>
-            <div data-gsap-card>
-              <motion.article
-                className="edu-card"
-                whileHover={CARD_HOVER}
-                whileTap={{ scale: 0.99 }}
+          <div className="edu-carousel-shell" data-gsap-reveal>
+            <div className="edu-carousel-viewport" ref={carouselViewportRef}>
+              <motion.div
+                className="edu-carousel-track"
+                drag="x"
+                dragConstraints={{
+                  left: centerOffset - (DISEASE_CARDS.length - 1) * stepSize,
+                  right: centerOffset
+                }}
+                dragElastic={0.16}
+                onDragEnd={handleDiseaseDragEnd}
+                animate={{ x: targetTrackX }}
+                transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                whileTap={{ cursor: 'grabbing' }}
               >
-                <div>
-                  <motion.span className="edu-badge badge-blue" whileHover={{ scale: 1.05 }}>
-                    Berkembang Perlahan
-                  </motion.span>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Penyakit Ginjal Kronis (PGK)"
-                  />
-                  <p className="card-body">
-                    Penurunan fungsi ginjal bertahap jangka panjang, sering dipicu hipertensi atau diabetes.
-                  </p>
-                </div>
-                <div className="edu-footer">
-                  <p className="edu-symptom-label label-blue">Sinyal Umum</p>
-                  <div className="edu-symptom-chips" data-gsap-chips>
-                    <motion.span whileHover={CHIP_HOVER}>Mudah Lelah</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Kaki / Wajah Bengkak</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Urine Berbusa</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Tensi Tinggi</motion.span>
-                  </div>
-                </div>
-              </motion.article>
+                {DISEASE_CARDS.map((card, index) => {
+                  const isActive = index === activeDisease;
+                  return (
+                    <motion.div
+                      key={card.id}
+                      ref={index === 0 ? firstSlideRef : null}
+                      className={`edu-carousel-slide ${isActive ? 'is-active' : 'is-side'}`}
+                      animate={{
+                        scale: isActive ? 1 : 0.91,
+                        opacity: isActive ? 1 : 0.56
+                      }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+                      onClick={() => {
+                        if (!isActive) setActiveDisease(index);
+                      }}
+                    >
+                      <motion.article
+                        className="edu-card"
+                        whileHover={isActive ? CARD_HOVER : undefined}
+                        whileTap={{ scale: 0.99 }}
+                      >
+                        <div>
+                          <motion.span className={`edu-badge ${card.badgeClass}`} whileHover={{ scale: 1.05 }}>
+                            {card.badge}
+                          </motion.span>
+                          <SplitWords
+                            as="h3"
+                            className="card-title"
+                            reveal="scroll"
+                            text={card.title}
+                          />
+                          <p className="card-body">{card.description}</p>
+                        </div>
+                        <div className="edu-footer">
+                          <p className={`edu-symptom-label ${card.labelType === 'blue' ? 'label-blue' : card.labelType === 'red' ? 'label-red' : ''}`}>
+                            {card.labelType === 'yellow' ? (
+                              <span className="label-yellow-highlight">Sinyal Umum</span>
+                            ) : (
+                              'Sinyal Umum'
+                            )}
+                          </p>
+                          <div className="edu-symptom-chips" data-gsap-chips>
+                            {card.chips.map((chip) => (
+                              <motion.span key={chip} whileHover={CHIP_HOVER}>
+                                {chip}
+                              </motion.span>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.article>
+                    </motion.div>
+                  );
+                })}
+              </motion.div>
             </div>
 
-            <div data-gsap-card>
-              <motion.article
-                className="edu-card"
-                whileHover={CARD_HOVER}
-                whileTap={{ scale: 0.99 }}
+            <div className="edu-carousel-controls">
+              <motion.button
+                type="button"
+                className="edu-carousel-nav-btn"
+                onClick={handlePrevDisease}
+                aria-label="Penyakit sebelumnya"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
               >
-                <div>
-                  <motion.span className="edu-badge badge-yellow" whileHover={{ scale: 1.05 }}>
-                    Perlu Penanganan Cepat
-                  </motion.span>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Infeksi Saluran Kemih (ISK)"
-                  />
-                  <p className="card-body">
-                    Infeksi bakteri pada saluran kemih yang dapat naik ke ginjal bila tidak segera ditangani.
-                  </p>
-                </div>
-                <div className="edu-footer">
-                  <p className="edu-symptom-label">
-                    <span className="label-yellow-highlight">Sinyal Umum</span>
-                  </p>
-                  <div className="edu-symptom-chips" data-gsap-chips>
-                    <motion.span whileHover={CHIP_HOVER}>Perih Saat BAK</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Anyang-Anyangan</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Urine Keruh</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Demam Menggigil</motion.span>
-                  </div>
-                </div>
-              </motion.article>
-            </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </motion.button>
 
-            <div data-gsap-card>
-              <motion.article
-                className="edu-card"
-                whileHover={CARD_HOVER}
-                whileTap={{ scale: 0.99 }}
-              >
-                <div>
-                  <motion.span className="edu-badge badge-red" whileHover={{ scale: 1.05 }}>
-                    Nyeri Tajam Mendadak
-                  </motion.span>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Batu Ginjal (Nefrolitiasis)"
+              <div className="edu-carousel-dots" role="tablist" aria-label="Pilih gangguan ginjal">
+                {DISEASE_CARDS.map((card, index) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === activeDisease}
+                    aria-label={card.title}
+                    className={`edu-carousel-dot ${index === activeDisease ? 'active' : ''}`}
+                    onClick={() => setActiveDisease(index)}
                   />
-                  <p className="card-body">
-                    Endapan mineral mengeras di saluran kemih akibat kurang cairan dan menghambat aliran urine.
-                  </p>
-                </div>
-                <div className="edu-footer">
-                  <p className="edu-symptom-label label-red">Sinyal Umum</p>
-                  <div className="edu-symptom-chips" data-gsap-chips>
-                    <motion.span whileHover={CHIP_HOVER}>Nyeri Pinggang Tajam</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Urine Kemerahan</motion.span>
-                    <motion.span whileHover={CHIP_HOVER}>Mual &amp; Muntah</motion.span>
-                  </div>
-                </div>
-              </motion.article>
+                ))}
+              </div>
+
+              <motion.button
+                type="button"
+                className="edu-carousel-nav-btn"
+                onClick={handleNextDisease}
+                aria-label="Penyakit berikutnya"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </motion.button>
             </div>
           </div>
 
@@ -522,7 +685,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
       {/* 3. SECTION: CARA KERJA KIDNOVA */}
       <div id="cara-kerja" className="section-block section-border">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header section-header-center">
             <span className="section-pill pill-soft-blue">Alur Sederhana</span>
             <h2
               className="section-title"
@@ -541,87 +704,100 @@ export default function Home({ onStartCheck, onNavigateSection }) {
                 </span>
               </span>
             </h2>
-            <p className="section-lead">
-              Skrining dini terstruktur dalam 3 langkah ringkas dan transparan:
-            </p>
           </div>
 
-          <div className="steps-timeline-wrap">
-            <div className="steps-connector-line" aria-hidden="true" />
-            <div className="steps-grid" data-gsap-stagger-grid>
-              <div data-gsap-card>
-                <motion.div
-                  className="step-card"
-                  whileHover={CARD_HOVER}
-                  whileTap={{ scale: 0.99 }}
-                >
-                  <motion.p className="step-number step-blue" whileHover={{ scale: 1.08, originX: 0 }}>
-                    01
-                  </motion.p>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Isi Keluhan Harian"
-                  />
-                  <p className="card-body">
-                    Pilih kondisi tensi, nyeri pinggang, keluhan BAK, fisik tubuh, dan riwayat kesehatan Anda.
-                  </p>
-                  <motion.span className="step-tag" whileHover={CHIP_HOVER}>
-                    5 Faktor + Tanda Bahaya
-                  </motion.span>
-                </motion.div>
-              </div>
+          <div className="ck-stage" data-gsap-reveal>
+            {/* Kiri: Nomor 1, 2, 3 Vertikal */}
+            <div className="ck-steps-col" role="tablist" aria-label="Urutan cara kerja">
+              <div className="ck-steps-rail" aria-hidden="true" />
+              {HOW_IT_WORKS_STEPS.map((step, index) => {
+                const isActive = index === activeWorkStep;
+                return (
+                  <motion.button
+                    key={step.code}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Langkah ${step.num}: ${step.title}`}
+                    className={`ck-num-btn tone-${step.tone} ${isActive ? 'is-active' : ''}`}
+                    onClick={() => setActiveWorkStep(index)}
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={BTN_SPRING}
+                  >
+                    <span className="ck-num-circle">{step.num}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
 
-              <div data-gsap-card>
-                <motion.div
-                  className="step-card"
-                  whileHover={CARD_HOVER}
-                  whileTap={{ scale: 0.99 }}
-                >
-                  <div className="step-badge-wrap">
-                    <motion.span className="step-number-yellow" whileHover={{ scale: 1.08 }}>
-                      02
-                    </motion.span>
-                  </div>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Analisis Fuzzy Mamdani"
-                  />
-                  <p className="card-body">
-                    Mesin pakar mengevaluasi 243 kombinasi aturan dan menghitung titik berat risiko (0–100%).
-                  </p>
-                  <motion.span className="step-tag" whileHover={CHIP_HOVER}>
-                    Transparan &amp; Visual
-                  </motion.span>
-                </motion.div>
-              </div>
+            {/* Kanan: Kotak Tata Cara Penggunaan Sesuai Urutan */}
+            <div className="ck-detail-col">
+              <AnimatePresence mode="wait">
+                {(() => {
+                  const currentStep = HOW_IT_WORKS_STEPS[activeWorkStep];
+                  return (
+                    <motion.div
+                      key={currentStep.code}
+                      className={`ck-detail-card tone-${currentStep.tone}`}
+                      initial={{ opacity: 0, y: 16, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -14, scale: 0.985 }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <div className="ck-detail-top">
+                        <span className={`ck-detail-badge tone-${currentStep.tone}`}>
+                          {currentStep.badge}
+                        </span>
+                        <span className="ck-detail-counter">
+                          {currentStep.code} / 0{HOW_IT_WORKS_STEPS.length}
+                        </span>
+                      </div>
 
-              <div data-gsap-card>
-                <motion.div
-                  className="step-card"
-                  whileHover={CARD_HOVER}
-                  whileTap={{ scale: 0.99 }}
-                >
-                  <motion.p className="step-number step-red" whileHover={{ scale: 1.08, originX: 0 }}>
-                    03
-                  </motion.p>
-                  <SplitWords
-                    as="h3"
-                    className="card-title"
-                    reveal="scroll"
-                    text="Tips & Rujukan Klinis"
-                  />
-                  <p className="card-body">
-                    Dapatkan status risiko, langkah pencegahan atau penanganan praktis, dan tautan artikel resmi.
-                  </p>
-                  <motion.span className="step-tag" whileHover={CHIP_HOVER}>
-                    KDIGO &amp; Kemenkes RI
-                  </motion.span>
-                </motion.div>
-              </div>
+                      <h3 className="ck-detail-title">{currentStep.title}</h3>
+                      <p className="ck-detail-desc">{currentStep.description}</p>
+
+                      <ul className="ck-guide-list">
+                        {currentStep.guide.map((item, idx) => (
+                          <li key={idx}>
+                            <span className="ck-guide-dot" aria-hidden="true" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="ck-detail-footer">
+                        <span className="step-tag">{currentStep.tag}</span>
+                        {activeWorkStep < HOW_IT_WORKS_STEPS.length - 1 ? (
+                          <motion.button
+                            type="button"
+                            className="ck-next-btn"
+                            onClick={() => setActiveWorkStep(activeWorkStep + 1)}
+                            whileHover={{ x: 3 }}
+                            whileTap={{ scale: 0.96 }}
+                            transition={BTN_SPRING}
+                          >
+                            <span>Lanjut ke Langkah {activeWorkStep + 2}</span>
+                            <ArrowIcon />
+                          </motion.button>
+                        ) : (
+                          <motion.button
+                            type="button"
+                            className="ck-next-btn is-cta"
+                            onClick={onStartCheck}
+                            whileHover={{ x: 3 }}
+                            whileTap={{ scale: 0.96 }}
+                            transition={BTN_SPRING}
+                          >
+                            <span>Mulai Cek Sekarang</span>
+                            <ArrowIcon />
+                          </motion.button>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })()}
+              </AnimatePresence>
             </div>
           </div>
         </div>

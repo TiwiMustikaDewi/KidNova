@@ -296,6 +296,69 @@ a {
   color: #cbd5e1 !important;
 }
 
+[data-theme='dark'] .edu-carousel-slide.is-active .edu-card {
+  border-color: rgba(88, 68, 255, 0.55) !important;
+}
+
+[data-theme='dark'] .edu-carousel-nav-btn,
+[data-theme='dark'] .edu-carousel-dots {
+  background: #0d162d;
+  border-color: #1c2b4d;
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .edu-carousel-nav-btn:hover {
+  background: var(--color-blue);
+  border-color: var(--color-blue);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .edu-carousel-dot {
+  background: #283a66;
+}
+
+[data-theme='dark'] .edu-carousel-dot.active {
+  background: var(--color-yellow);
+}
+
+[data-theme='dark'] .ck-brand-name,
+[data-theme='dark'] .ck-detail-title,
+[data-theme='dark'] .ck-guide-list li {
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .ck-detail-card {
+  background: #0d162d;
+  border-color: #1c2b4d;
+}
+
+[data-theme='dark'] .ck-guide-list {
+  background: #070d1d;
+  border-color: #1c2b4d;
+}
+
+[data-theme='dark'] .ck-num-circle {
+  background: #0d162d;
+}
+
+[data-theme='dark'] .ck-num-btn.tone-yellow .ck-num-circle {
+  background: rgba(255, 234, 0, 0.2);
+  color: #ffea00;
+}
+
+[data-theme='dark'] .ck-num-btn.tone-yellow.is-active .ck-num-circle {
+  background: var(--color-yellow);
+  color: #02113e;
+}
+
+[data-theme='dark'] .ck-next-btn {
+  color: #a5b4fc;
+}
+
+[data-theme='dark'] .ck-next-btn.is-cta {
+  color: #ffffff;
+}
+
 [data-theme='dark'] .edu-symptom-chips span,
 [data-theme='dark'] .step-tag {
   background: #070d1d;

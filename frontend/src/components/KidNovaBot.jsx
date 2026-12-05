@@ -1,23 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import nova1Audio from '../assets/audio/nova-1.mp3';
-import nova2Audio from '../assets/audio/nova-2.mp3';
 import nova3Audio from '../assets/audio/nova-3.mp3';
 
-const BOT_MESSAGES = [
-  {
-    text: 'Halo! Aku Nova, asisten pintar KidNova. Aku siap bantu deteksi dini kondisi ginjal kamu!',
-    audio: nova1Audio
-  },
-  {
-    text: 'Cukup jawab 5 faktor keluhan ringan sekitar 2 menit — gratis dan tanpa perlu login!',
-    audio: nova2Audio
-  },
-  {
-    text: 'Yuk, mari cek bersama sekarang supaya kesehatan ginjal kamu selalu terjaga!',
-    audio: nova3Audio
-  }
-];
+const FULL_BOT_MESSAGE =
+  'Halo! Aku Nova, asisten pintar KidNova. Aku siap bantu deteksi dini kondisi ginjal kamu! Yuk, mari cek bersama sekarang supaya kesehatan ginjal kamu selalu terjaga!';
+const VOICE_SEQUENCE = [nova1Audio, nova3Audio];
 
 function playCheerfulBotSound(audioCtxRef, mode = 'greet') {
   try {
@@ -66,7 +54,6 @@ function playCheerfulBotSound(audioCtxRef, mode = 'greet') {
 }
 
 export default function KidNovaBot() {
-  const [msgIndex, setMsgIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
   const [waveTick, setWaveTick] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -74,19 +61,23 @@ export default function KidNovaBot() {
   const audioCtxRef = useRef(null);
   const audioPlayerRef = useRef(null);
   const playTimerRef = useRef(null);
+  const speechSessionRef = useRef(0);
 
-  const currentItem = BOT_MESSAGES[msgIndex];
-  const currentMessage = currentItem.text;
+  const currentMessage = FULL_BOT_MESSAGE;
   const isTyping = charCount < currentMessage.length;
   const isSpeaking = isTyping || isVoiceSpeaking;
   const visibleText = currentMessage.slice(0, charCount);
 
   const stopSpeech = useCallback(() => {
+    speechSessionRef.current += 1;
     if (playTimerRef.current) {
       clearTimeout(playTimerRef.current);
       playTimerRef.current = null;
     }
     if (audioPlayerRef.current) {
+      audioPlayerRef.current.onplay = null;
+      audioPlayerRef.current.onended = null;
+      audioPlayerRef.current.onerror = null;
       audioPlayerRef.current.pause();
       audioPlayerRef.current.currentTime = 0;
       audioPlayerRef.current = null;
@@ -94,53 +85,58 @@ export default function KidNovaBot() {
     setIsVoiceSpeaking(false);
   }, []);
 
-  const playVoiceClip = useCallback(
-    (audioSrc, isFirstGreet = false) => {
-      stopSpeech();
-      playCheerfulBotSound(audioCtxRef, isFirstGreet ? 'greet' : 'next');
+  const playVoiceSequence = useCallback(() => {
+    stopSpeech();
+    const sessionId = speechSessionRef.current;
+    playCheerfulBotSound(audioCtxRef, 'greet');
 
-      const player = new Audio(audioSrc);
+    const playAt = (idx) => {
+      if (speechSessionRef.current !== sessionId || idx >= VOICE_SEQUENCE.length) {
+        setIsVoiceSpeaking(false);
+        return;
+      }
+
+      const player = new Audio(VOICE_SEQUENCE[idx]);
       player.volume = 1.0;
       audioPlayerRef.current = player;
 
-      player.onplay = () => setIsVoiceSpeaking(true);
-      player.onended = () => setIsVoiceSpeaking(false);
-      player.onerror = () => setIsVoiceSpeaking(false);
-
-      playTimerRef.current = setTimeout(() => {
-        if (audioPlayerRef.current === player) {
-          player.play().catch(() => {
-            setIsVoiceSpeaking(false);
-          });
+      player.onplay = () => {
+        if (speechSessionRef.current === sessionId) {
+          setIsVoiceSpeaking(true);
         }
-      }, 150);
-    },
-    [stopSpeech]
-  );
+      };
+      player.onended = () => {
+        if (speechSessionRef.current === sessionId) {
+          playAt(idx + 1);
+        }
+      };
+      player.onerror = () => {
+        if (speechSessionRef.current === sessionId) {
+          setIsVoiceSpeaking(false);
+        }
+      };
 
-  useEffect(() => {
-    setCharCount(0);
-    if (soundEnabled) {
-      playVoiceClip(BOT_MESSAGES[msgIndex].audio, msgIndex === 0);
-    }
-  }, [msgIndex, soundEnabled, playVoiceClip]);
+      player.play().catch(() => {
+        if (speechSessionRef.current === sessionId) {
+          setIsVoiceSpeaking(false);
+        }
+      });
+    };
+
+    playTimerRef.current = setTimeout(() => {
+      playAt(0);
+    }, 150);
+  }, [stopSpeech]);
 
   useEffect(() => {
     if (charCount < currentMessage.length) {
       const timer = setTimeout(() => {
         setCharCount((prev) => prev + 1);
-      }, 26);
+      }, 24);
       return () => clearTimeout(timer);
     }
-
-    const pauseTimer = setTimeout(() => {
-      if (!isVoiceSpeaking) {
-        setMsgIndex((prev) => (prev + 1) % BOT_MESSAGES.length);
-      }
-    }, 3200);
-
-    return () => clearTimeout(pauseTimer);
-  }, [charCount, currentMessage, isVoiceSpeaking]);
+    return undefined;
+  }, [charCount, currentMessage]);
 
   useEffect(() => {
     return () => {
@@ -158,17 +154,15 @@ export default function KidNovaBot() {
     } else {
       setSoundEnabled(true);
       setCharCount(0);
+      playVoiceSequence();
     }
   };
 
   const handleBotClick = () => {
     setWaveTick((prev) => prev + 1);
-    if (!soundEnabled) {
-      setSoundEnabled(true);
-      setCharCount(0);
-    } else {
-      setMsgIndex((prev) => (prev + 1) % BOT_MESSAGES.length);
-    }
+    setSoundEnabled(true);
+    setCharCount(0);
+    playVoiceSequence();
   };
 
   return (
@@ -218,19 +212,6 @@ export default function KidNovaBot() {
                 </>
               )}
             </motion.button>
-
-            <div className="bot-msg-dots" role="tablist" aria-label="Pesan sambutan NovaBot">
-              {BOT_MESSAGES.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  className={`bot-msg-dot ${idx === msgIndex ? 'active' : ''}`}
-                  onClick={() => setMsgIndex(idx)}
-                  aria-label={`Pesan ${idx + 1}`}
-                  aria-selected={idx === msgIndex}
-                />
-              ))}
-            </div>
           </div>
         </div>
 
@@ -415,19 +396,19 @@ export default function KidNovaBot() {
             {/* TALKING MOUTH */}
             <motion.g
               filter="url(#botYellowGlow)"
-              style={{ originX: '130px', originY: '98px' }}
+              style={{ transformBox: 'fill-box', transformOrigin: '50% 50%' }}
               animate={
                 isSpeaking
-                  ? { scaleY: [0.38, 1.08, 0.45, 1.15, 0.38], scaleX: [1, 0.94, 1.04, 0.96, 1] }
+                  ? { scaleY: [0.45, 1.05, 0.5, 1.1, 0.45], scaleX: [1, 0.94, 1.03, 0.95, 1] }
                   : { scaleY: 0.85, scaleX: 1 }
               }
               transition={
                 isSpeaking
-                  ? { duration: 0.44, repeat: Infinity, ease: 'easeInOut' }
+                  ? { duration: 0.42, repeat: Infinity, ease: 'easeInOut' }
                   : { duration: 0.25 }
               }
             >
-              <path d="M120 96 L140 96 C140 107, 120 107, 120 96 Z" fill="#ffea00" />
+              <path d="M120 93 L140 93 C140 103, 120 103, 120 93 Z" fill="#ffea00" />
             </motion.g>
           </svg>
         </motion.div>

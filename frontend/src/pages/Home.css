@@ -542,6 +542,15 @@
   margin-bottom: 3.25rem;
 }
 
+.section-header-center {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .section-pill {
   display: inline-block;
   padding: 0.28rem 0.875rem;
@@ -579,12 +588,127 @@
   line-height: 1.65;
 }
 
-.edu-grid,
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.75rem;
   align-items: stretch;
+}
+
+/* Centered Horizontal Carousel for Mengenal Penyakit Ginjal */
+.edu-carousel-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.edu-carousel-viewport {
+  width: 100%;
+  overflow: hidden;
+  padding: 1rem 0 1.5rem;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.edu-carousel-track {
+  display: flex;
+  align-items: stretch;
+  gap: 1.5rem;
+  cursor: grab;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.edu-carousel-slide {
+  flex: 0 0 min(520px, 84vw);
+  display: flex;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.edu-carousel-slide.is-side {
+  cursor: pointer;
+}
+
+.edu-carousel-slide .edu-card {
+  width: 100%;
+  height: 100%;
+}
+
+.edu-carousel-slide.is-active .edu-card {
+  border-color: rgba(32, 0, 221, 0.22);
+  box-shadow: var(--shadow-lift);
+}
+
+.edu-carousel-controls {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.25rem;
+}
+
+.edu-carousel-nav-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.edu-carousel-nav-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.edu-carousel-nav-btn:hover {
+  background: var(--color-blue);
+  border-color: var(--color-blue);
+  color: #ffffff;
+}
+
+.edu-carousel-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-soft);
+}
+
+.edu-carousel-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: var(--color-line);
+  cursor: pointer;
+  transition: width 0.24s ease, background-color 0.24s ease;
+}
+
+.edu-carousel-dot.active {
+  width: 28px;
+  background: var(--color-blue);
+}
+
+.edu-carousel-hint {
+  margin-top: 0.7rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  text-align: center;
+  opacity: 0.85;
 }
 
 .edu-card {
@@ -745,39 +869,248 @@
   line-height: 1.35;
 }
 
-.steps-timeline-wrap {
+/* Interactive Cara Kerja Stage (Center Box + 1-2-3 di Pojok Kiri) */
+.ck-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+/* Middle: Vertical 1, 2, 3 */
+.ck-steps-col {
   position: relative;
-}
-
-.steps-connector-line {
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  top: 46px;
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-blue) 0%, var(--color-yellow-deep) 50%, var(--color-red) 100%);
-  opacity: 0.26;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.steps-timeline-wrap .steps-grid {
-  position: relative;
-  z-index: 1;
-}
-
-.step-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 1.35rem;
+  padding: 0.5rem 0;
+}
+
+.ck-steps-rail {
+  position: absolute;
+  top: 28px;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--color-blue) 0%, var(--color-yellow-deep) 50%, var(--color-red) 100%);
+  opacity: 0.25;
+  z-index: 0;
+}
+
+.ck-num-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  outline: none;
+  border-radius: 50%;
+}
+
+.ck-num-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border: 2.5px solid transparent;
+  background: var(--color-bg);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease, color 0.22s ease;
+}
+
+.ck-num-btn.tone-blue .ck-num-circle {
+  border-color: var(--color-blue);
+  color: var(--color-blue);
+}
+
+.ck-num-btn.tone-yellow .ck-num-circle {
+  border-color: var(--color-yellow-deep);
+  color: #02113e;
+  background: rgba(255, 234, 0, 0.22);
+}
+
+.ck-num-btn.tone-red .ck-num-circle {
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.ck-num-btn.tone-blue.is-active .ck-num-circle {
+  background: var(--color-blue);
+  color: #ffffff;
+  box-shadow: 0 0 0 6px rgba(32, 0, 221, 0.16), 0 10px 22px -6px rgba(32, 0, 221, 0.45);
+}
+
+.ck-num-btn.tone-yellow.is-active .ck-num-circle {
+  background: var(--color-yellow);
+  border-color: var(--color-yellow-deep);
+  color: #02113e;
+  box-shadow: 0 0 0 6px rgba(255, 234, 0, 0.28), 0 10px 22px -6px rgba(255, 214, 0, 0.5);
+}
+
+.ck-num-btn.tone-red.is-active .ck-num-circle {
+  background: var(--color-red);
+  color: #ffffff;
+  box-shadow: 0 0 0 6px rgba(255, 0, 0, 0.16), 0 10px 22px -6px rgba(255, 0, 0, 0.45);
+}
+
+/* Right: Active Step Detail Card */
+.ck-detail-col {
+  width: 100%;
+  min-width: 0;
+}
+
+.ck-detail-card {
   border-radius: var(--radius-card);
   background: var(--color-bg);
   border: 1px solid var(--color-line);
-  padding: 1.85rem;
-  box-shadow: var(--shadow-soft);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  padding: 2rem 2.25rem;
+  box-shadow: var(--shadow-lift);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  transition: border-color 0.25s ease;
+}
+
+.ck-detail-card.tone-blue {
+  border-top: 4px solid var(--color-blue);
+}
+
+.ck-detail-card.tone-yellow {
+  border-top: 4px solid var(--color-yellow-deep);
+}
+
+.ck-detail-card.tone-red {
+  border-top: 4px solid var(--color-red);
+}
+
+.ck-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ck-detail-badge {
+  display: inline-block;
+  padding: 0.28rem 0.85rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ck-detail-badge.tone-blue {
+  background: var(--color-blue);
+  color: #ffffff;
+}
+
+.ck-detail-badge.tone-yellow {
+  background: var(--color-yellow);
+  color: #02113e;
+}
+
+.ck-detail-badge.tone-red {
+  background: var(--color-red);
+  color: #ffffff;
+}
+
+.ck-detail-counter {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  letter-spacing: 0.04em;
+}
+
+.ck-detail-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--color-navy);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.ck-detail-desc {
+  font-size: 0.94rem;
+  color: var(--color-ink);
+  line-height: 1.6;
+}
+
+.ck-guide-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+
+.ck-guide-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--color-navy);
+  line-height: 1.5;
+}
+
+.ck-guide-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 0.48rem;
+  flex-shrink: 0;
+  background: var(--color-blue);
+}
+
+.ck-detail-card.tone-yellow .ck-guide-dot {
+  background: var(--color-yellow-deep);
+}
+
+.ck-detail-card.tone-red .ck-guide-dot {
+  background: var(--color-red);
+}
+
+.ck-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding-top: 0.35rem;
+}
+
+.ck-next-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  color: var(--color-blue);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+
+.ck-next-btn.is-cta {
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-blue);
+  color: #ffffff;
 }
 
 .step-tag {
@@ -1545,12 +1878,32 @@
     grid-template-columns: 1fr;
   }
 
-  .steps-connector-line {
-    display: none;
+  .ck-stage {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .ck-brand-col {
+    justify-content: center;
+  }
+
+  .ck-steps-col {
+    flex-direction: row;
+    gap: 1.25rem;
+  }
+
+  .ck-steps-rail {
+    top: 50%;
+    bottom: auto;
+    left: 24px;
+    right: 24px;
+    width: auto;
+    height: 3px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, var(--color-blue) 0%, var(--color-yellow-deep) 50%, var(--color-red) 100%);
   }
 
   .about-trio-row,
-  .edu-grid,
   .steps-grid {
     grid-template-columns: 1fr;
   }
