@@ -81,7 +81,7 @@ export default function Navbar({
               </svg>
             </span>
             <span className="brand-text">
-              KidNova<span className="logo-dot">.</span>
+              KidNova
             </span>
           </button>
         </div>

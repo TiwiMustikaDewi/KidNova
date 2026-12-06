@@ -8,7 +8,7 @@ export default function Footer({ onNavigate }) {
         <div className="footer-top">
           <div className="footer-brand">
             <span className="footer-logo">
-              KidNova<span className="logo-dot">.</span>
+              KidNova
             </span>
           </div>
 

@@ -119,13 +119,27 @@ export default function Home({ onStartCheck, onNavigateSection }) {
   const carouselViewportRef = useRef(null);
   const firstSlideRef = useRef(null);
   const lastStepScrollProgressRef = useRef(-1);
+  const hasInitializedCarouselRef = useRef(false);
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticScrollTimerRef = useRef(null);
+  const isDraggingCarouselRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartScrollLeftRef = useRef(0);
+  const didDragCarouselRef = useRef(false);
+  const dragCleanupRef = useRef(null);
+  const [isDraggingCarousel, setIsDraggingCarousel] = useState(false);
   const [activeDisease, setActiveDisease] = useState(1);
+  const activeDiseaseRef = useRef(1);
   const [activeWorkStep, setActiveWorkStep] = useState(0);
   const [carouselMetrics, setCarouselMetrics] = useState({
     viewportWidth: 1000,
-    cardWidth: 500,
+    cardWidth: 410,
     gap: 24
   });
+
+  useEffect(() => {
+    activeDiseaseRef.current = activeDisease;
+  }, [activeDisease]);
 
   const measureCarousel = useCallback(() => {
     const viewportEl = carouselViewportRef.current;
@@ -136,12 +150,27 @@ export default function Home({ onStartCheck, onNavigateSection }) {
     const computedGap = trackEl
       ? parseFloat(window.getComputedStyle(trackEl).columnGap || window.getComputedStyle(trackEl).gap || '24')
       : 24;
+    const nextGap = Number.isNaN(computedGap) ? 24 : computedGap;
+    const nextCardWidth = slideEl.offsetWidth;
+    const nextViewportWidth = viewportEl.clientWidth;
 
     setCarouselMetrics({
-      viewportWidth: viewportEl.clientWidth,
-      cardWidth: slideEl.offsetWidth,
-      gap: Number.isNaN(computedGap) ? 24 : computedGap
+      viewportWidth: nextViewportWidth,
+      cardWidth: nextCardWidth,
+      gap: nextGap
     });
+
+    const nextStep = nextCardWidth + nextGap;
+    if (nextStep > 0) {
+      if (!hasInitializedCarouselRef.current) {
+        hasInitializedCarouselRef.current = true;
+        requestAnimationFrame(() => {
+          viewportEl.scrollTo({ left: activeDiseaseRef.current * nextStep, behavior: 'auto' });
+        });
+      } else if (!isDraggingCarouselRef.current && !isProgrammaticScrollRef.current) {
+        viewportEl.scrollTo({ left: activeDiseaseRef.current * nextStep, behavior: 'auto' });
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -156,30 +185,108 @@ export default function Home({ onStartCheck, onNavigateSection }) {
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', measureCarousel);
+      if (programmaticScrollTimerRef.current) {
+        clearTimeout(programmaticScrollTimerRef.current);
+      }
+      dragCleanupRef.current?.();
     };
   }, [measureCarousel]);
 
+  const stepSize = carouselMetrics.cardWidth + carouselMetrics.gap;
+  const centerOffset = Math.max(0, (carouselMetrics.viewportWidth - carouselMetrics.cardWidth) / 2);
+
+  const scrollToDisease = useCallback(
+    (index) => {
+      const clampedIndex = Math.max(0, Math.min(DISEASE_CARDS.length - 1, index));
+      setActiveDisease(clampedIndex);
+
+      const viewportEl = carouselViewportRef.current;
+      if (!viewportEl || stepSize <= 0) return;
+
+      isProgrammaticScrollRef.current = true;
+      if (programmaticScrollTimerRef.current) {
+        clearTimeout(programmaticScrollTimerRef.current);
+      }
+      viewportEl.scrollTo({
+        left: clampedIndex * stepSize,
+        behavior: 'smooth'
+      });
+      programmaticScrollTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 480);
+    },
+    [stepSize]
+  );
+
   const handlePrevDisease = () => {
-    setActiveDisease((prev) => (prev > 0 ? prev - 1 : DISEASE_CARDS.length - 1));
+    scrollToDisease(activeDisease > 0 ? activeDisease - 1 : DISEASE_CARDS.length - 1);
   };
 
   const handleNextDisease = () => {
-    setActiveDisease((prev) => (prev < DISEASE_CARDS.length - 1 ? prev + 1 : 0));
+    scrollToDisease(activeDisease < DISEASE_CARDS.length - 1 ? activeDisease + 1 : 0);
   };
 
-  const handleDiseaseDragEnd = (_event, info) => {
-    const swipeThreshold = 48;
-    const velocityThreshold = 280;
-    if (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) {
-      setActiveDisease((prev) => Math.min(DISEASE_CARDS.length - 1, prev + 1));
-    } else if (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) {
-      setActiveDisease((prev) => Math.max(0, prev - 1));
+  const handleCarouselScroll = () => {
+    if (isProgrammaticScrollRef.current || stepSize <= 0) return;
+    const viewportEl = carouselViewportRef.current;
+    if (!viewportEl) return;
+    const closestIndex = Math.max(
+      0,
+      Math.min(DISEASE_CARDS.length - 1, Math.round(viewportEl.scrollLeft / stepSize))
+    );
+    if (closestIndex !== activeDiseaseRef.current) {
+      setActiveDisease(closestIndex);
     }
   };
 
-  const stepSize = carouselMetrics.cardWidth + carouselMetrics.gap;
-  const centerOffset = (carouselMetrics.viewportWidth - carouselMetrics.cardWidth) / 2;
-  const targetTrackX = centerOffset - activeDisease * stepSize;
+  const handleCarouselMouseDown = (event) => {
+    if (event.button !== 0) return;
+    const viewportEl = carouselViewportRef.current;
+    if (!viewportEl) return;
+
+    isDraggingCarouselRef.current = true;
+    didDragCarouselRef.current = false;
+    dragStartXRef.current = event.clientX;
+    dragStartScrollLeftRef.current = viewportEl.scrollLeft;
+    setIsDraggingCarousel(true);
+
+    const handleWindowMouseMove = (moveEvent) => {
+      if (!isDraggingCarouselRef.current) return;
+      const deltaX = moveEvent.clientX - dragStartXRef.current;
+      if (Math.abs(deltaX) > 6) {
+        didDragCarouselRef.current = true;
+      }
+      viewportEl.scrollLeft = dragStartScrollLeftRef.current - deltaX;
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+      dragCleanupRef.current = null;
+    };
+
+    const handleWindowMouseUp = () => {
+      isDraggingCarouselRef.current = false;
+      setIsDraggingCarousel(false);
+      cleanupListeners();
+
+      if (stepSize > 0) {
+        const snapIndex = Math.max(
+          0,
+          Math.min(DISEASE_CARDS.length - 1, Math.round(viewportEl.scrollLeft / stepSize))
+        );
+        scrollToDisease(snapIndex);
+      }
+
+      setTimeout(() => {
+        didDragCarouselRef.current = false;
+      }, 40);
+    };
+
+    dragCleanupRef.current = cleanupListeners;
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+  };
 
   useLayoutEffect(() => {
     const root = containerRef.current;
@@ -448,6 +555,13 @@ export default function Home({ onStartCheck, onNavigateSection }) {
     <section className="home-view" ref={containerRef}>
       {/* 1. HERO SECTION */}
       <div className="hero-section">
+        <div className="hero-structured-bg" aria-hidden="true">
+          <span className="hero-grid-lines" />
+          <span className="hero-arc hero-arc-left" />
+          <span className="hero-arc hero-arc-right" />
+          <span className="hero-arc hero-arc-inner-left" />
+          <span className="hero-arc hero-arc-inner-right" />
+        </div>
         <div className="container hero-container">
           <div className="hero-grid">
             <div className="hero-content">
@@ -472,23 +586,15 @@ export default function Home({ onStartCheck, onNavigateSection }) {
                 <span className="split-word-mask" aria-hidden="true">
                   <span className="split-word-inner">Kondisi</span>
                 </span>{' '}
-                <span className="split-word-mask split-word-mask-pill" aria-hidden="true">
-                  <span className="split-word-inner">
-                    <span className="hero-highlight">
-                      <span className="hero-highlight-base">Ginjal Anda</span>
-                      <motion.span
-                        className="hero-highlight-wipe"
-                        aria-hidden="true"
-                        initial={{ width: '0%' }}
-                        animate={{ width: '100%' }}
-                        transition={{ duration: 0.95, delay: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                      >
-                        <span className="hero-highlight-wipe-inner">Ginjal Anda</span>
-                      </motion.span>
-                    </span>
+                <span className="hero-accent">
+                  <span className="split-word-mask" aria-hidden="true">
+                    <span className="split-word-inner">Ginjal</span>
+                  </span>{' '}
+                  <span className="split-word-mask" aria-hidden="true">
+                    <span className="split-word-inner">Anda</span>
                   </span>
                 </span>
-                <span className="hero-accent">
+                <span className="hero-title-tail">
                   <span className="split-word-mask" aria-hidden="true">
                     <span className="split-word-inner">Lebih</span>
                   </span>{' '}
@@ -531,19 +637,18 @@ export default function Home({ onStartCheck, onNavigateSection }) {
           </div>
 
           <div className="edu-carousel-shell" data-gsap-reveal>
-            <div className="edu-carousel-viewport" ref={carouselViewportRef}>
-              <motion.div
+            <div
+              className={`edu-carousel-viewport ${isDraggingCarousel ? 'is-dragging' : ''}`}
+              ref={carouselViewportRef}
+              onScroll={handleCarouselScroll}
+              onMouseDown={handleCarouselMouseDown}
+            >
+              <div
                 className="edu-carousel-track"
-                drag="x"
-                dragConstraints={{
-                  left: centerOffset - (DISEASE_CARDS.length - 1) * stepSize,
-                  right: centerOffset
+                style={{
+                  paddingLeft: `${centerOffset}px`,
+                  paddingRight: `${centerOffset}px`
                 }}
-                dragElastic={0.16}
-                onDragEnd={handleDiseaseDragEnd}
-                animate={{ x: targetTrackX }}
-                transition={{ type: 'spring', stiffness: 280, damping: 28 }}
-                whileTap={{ cursor: 'grabbing' }}
               >
                 {DISEASE_CARDS.map((card, index) => {
                   const isActive = index === activeDisease;
@@ -558,7 +663,9 @@ export default function Home({ onStartCheck, onNavigateSection }) {
                       }}
                       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
                       onClick={() => {
-                        if (!isActive) setActiveDisease(index);
+                        if (!didDragCarouselRef.current && !isActive) {
+                          scrollToDisease(index);
+                        }
                       }}
                     >
                       <motion.article
@@ -566,39 +673,114 @@ export default function Home({ onStartCheck, onNavigateSection }) {
                         whileHover={isActive ? CARD_HOVER : undefined}
                         whileTap={{ scale: 0.99 }}
                       >
-                        <div>
-                          <motion.span className={`edu-badge ${card.badgeClass}`} whileHover={{ scale: 1.05 }}>
-                            {card.badge}
-                          </motion.span>
-                          <SplitWords
-                            as="h3"
-                            className="card-title"
-                            reveal="scroll"
-                            text={card.title}
-                          />
-                          <p className="card-body">{card.description}</p>
+                        <div className={`edu-visual-stage tone-${card.labelType}`} aria-hidden="true">
+                          {card.id === 'pgk' && (
+                            <div className="edu-stage-mirror">
+                              <div className="edu-stage-ticks">
+                                <span>F 01</span>
+                                <span>F 02</span>
+                                <span>F 03</span>
+                                <span>F 04</span>
+                                <span>F 05</span>
+                              </div>
+                              <div className="edu-mock-pill edu-mock-pill-top">
+                                <span className="edu-mock-tag is-blue">
+                                  <span className="edu-mock-dot" />
+                                  Tensi &amp; Gula
+                                </span>
+                                <span className="edu-mock-metric">Pantau</span>
+                                <span className="edu-mock-chevron">&rsaquo;</span>
+                              </div>
+                              <div className="edu-mock-pill edu-mock-pill-bottom">
+                                <span className="edu-mock-tag is-blue">
+                                  <span className="edu-mock-dot" />
+                                  Fungsi eGFR
+                                </span>
+                                <span className="edu-mock-metric">Bertahap</span>
+                                <span className="edu-mock-chevron">&rsaquo;</span>
+                              </div>
+                            </div>
+                          )}
+
+                          {card.id === 'isk' && (
+                            <div className="edu-stage-orbit">
+                              <div className="edu-orbit-ring">
+                                <span className="edu-orbit-node node-n">BAK</span>
+                                <span className="edu-orbit-node node-ne">Suhu</span>
+                                <span className="edu-orbit-node node-se">Keruh</span>
+                                <span className="edu-orbit-node node-s">Nyeri</span>
+                                <span className="edu-orbit-node node-sw">Infeksi</span>
+                                <span className="edu-orbit-node node-nw">Cepat</span>
+                              </div>
+                              <div className="edu-orbit-hub">
+                                <span>ISK</span>
+                              </div>
+                            </div>
+                          )}
+
+                          {card.id === 'batu' && (
+                            <div className="edu-stage-chart">
+                              <div className="edu-chart-head">
+                                <span className="edu-chart-title">Indeks Risiko Kolik</span>
+                                <span className="edu-chart-badge">Akut</span>
+                              </div>
+                              <svg viewBox="0 0 260 66" className="edu-chart-svg" fill="none">
+                                <defs>
+                                  <linearGradient id="stoneAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="#ef4444" stopOpacity="0.22" />
+                                    <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+                                  </linearGradient>
+                                </defs>
+                                <line x1="8" y1="54" x2="252" y2="54" stroke="currentColor" strokeOpacity="0.12" />
+                                <line x1="8" y1="30" x2="252" y2="30" stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 3" />
+                                <path
+                                  d="M12 50 C52 49, 86 42, 126 36 C164 30, 196 18, 246 11 L246 58 L12 58 Z"
+                                  fill="url(#stoneAreaGrad)"
+                                />
+                                <path
+                                  d="M12 50 C52 49, 86 42, 126 36 C164 30, 196 18, 246 11"
+                                  stroke="#2000dd"
+                                  strokeWidth="2.4"
+                                  strokeLinecap="round"
+                                />
+                                <circle cx="126" cy="36" r="3.5" fill="#ffffff" stroke="#2000dd" strokeWidth="2" />
+                                <circle cx="246" cy="11" r="4" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
+                              </svg>
+                            </div>
+                          )}
                         </div>
-                        <div className="edu-footer">
-                          <p className={`edu-symptom-label ${card.labelType === 'blue' ? 'label-blue' : card.labelType === 'red' ? 'label-red' : ''}`}>
-                            {card.labelType === 'yellow' ? (
-                              <span className="label-yellow-highlight">Sinyal Umum</span>
-                            ) : (
-                              'Sinyal Umum'
-                            )}
-                          </p>
-                          <div className="edu-symptom-chips" data-gsap-chips>
-                            {card.chips.map((chip) => (
-                              <motion.span key={chip} whileHover={CHIP_HOVER}>
-                                {chip}
-                              </motion.span>
-                            ))}
+
+                        <div className="edu-card-content">
+                          <div>
+                            <p className={`edu-card-eyebrow label-${card.labelType}`}>
+                              {card.badge}
+                            </p>
+                            <SplitWords
+                              as="h3"
+                              className="card-title"
+                              reveal="scroll"
+                              text={card.title}
+                            />
+                            <p className="card-body">{card.description}</p>
+                          </div>
+                          <div className="edu-footer">
+                            <p className={`edu-symptom-label label-${card.labelType}`}>
+                              Sinyal Umum
+                            </p>
+                            <div className="edu-symptom-chips" data-gsap-chips>
+                              {card.chips.map((chip) => (
+                                <motion.span key={chip} whileHover={CHIP_HOVER}>
+                                  {chip}
+                                </motion.span>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       </motion.article>
                     </motion.div>
                   );
                 })}
-              </motion.div>
+              </div>
             </div>
 
             <div className="edu-carousel-controls">
@@ -624,7 +806,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
                     aria-selected={index === activeDisease}
                     aria-label={card.title}
                     className={`edu-carousel-dot ${index === activeDisease ? 'active' : ''}`}
-                    onClick={() => setActiveDisease(index)}
+                    onClick={() => scrollToDisease(index)}
                   />
                 ))}
               </div>
@@ -694,7 +876,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
             <h2
               className="section-title"
               data-split-reveal="scroll"
-              aria-label="Cara Kerja KidNova."
+              aria-label="Cara Kerja KidNova"
             >
               <span className="split-word-mask" aria-hidden="true">
                 <span className="split-word-inner">Cara</span>
@@ -704,10 +886,13 @@ export default function Home({ onStartCheck, onNavigateSection }) {
               </span>{' '}
               <span className="split-word-mask" aria-hidden="true">
                 <span className="split-word-inner">
-                  KidNova<span className="logo-dot">.</span>
+                  KidNova
                 </span>
               </span>
             </h2>
+            <p className="section-lead">
+              Tiga langkah praktis dari pengisian keluhan hingga hasil analisis dan panduan medis.
+            </p>
           </div>
 
           <div className="ck-stage" data-gsap-reveal>
@@ -815,7 +1000,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
             <h2
               className="section-title"
               data-split-reveal="scroll"
-              aria-label="Mengenal Lebih Dekat KidNova."
+              aria-label="Mengenal Lebih Dekat KidNova"
             >
               <span className="split-word-mask" aria-hidden="true">
                 <span className="split-word-inner">Mengenal</span>
@@ -828,7 +1013,7 @@ export default function Home({ onStartCheck, onNavigateSection }) {
               </span>{' '}
               <span className="split-word-mask" aria-hidden="true">
                 <span className="split-word-inner">
-                  KidNova<span className="logo-dot">.</span>
+                  KidNova
                 </span>
               </span>
             </h2>
