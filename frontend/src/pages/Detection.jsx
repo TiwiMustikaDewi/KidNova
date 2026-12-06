@@ -14,6 +14,7 @@ import {
   PAIN_OPTIONS,
   RED_FLAG_OPTIONS,
   systolicToFuzzyScore,
+  UAS_TEST_CASES,
   URINE_OPTIONS
 } from '../utils/fuzzyMamdani';
 import './Detection.css';
@@ -76,7 +77,9 @@ export default function Detection({
     selectedBody: [],
     selectedHistory: [],
     selectedRedFlags: [],
-    hasSubmitted: false
+    hasSubmitted: false,
+    activeTestCaseId: null,
+    crispOverride: null
   });
   const currentDraft = draft || localDraft;
   const updateDraft = useCallback(
@@ -98,22 +101,37 @@ export default function Detection({
     selectedBody,
     selectedHistory,
     selectedRedFlags,
-    hasSubmitted
+    hasSubmitted,
+    activeTestCaseId = null,
+    crispOverride = null
   } = currentDraft;
 
-  const setBpValue = (val) => updateDraft((prev) => ({ ...prev, bpValue: val }));
-  const setBpUnknown = (val) => updateDraft((prev) => ({ ...prev, bpUnknown: val }));
-  const setPainScore = (val) => updateDraft((prev) => ({ ...prev, painScore: val }));
-  const setSelectedUrine = (val) => updateDraft((prev) => ({ ...prev, selectedUrine: val }));
-  const setSelectedBody = (val) => updateDraft((prev) => ({ ...prev, selectedBody: val }));
-  const setSelectedHistory = (val) => updateDraft((prev) => ({ ...prev, selectedHistory: val }));
-  const setSelectedRedFlags = (val) => updateDraft((prev) => ({ ...prev, selectedRedFlags: val }));
+  const setBpValue = (val) =>
+    updateDraft((prev) => ({ ...prev, bpValue: val, activeTestCaseId: null, crispOverride: null }));
+  const setBpUnknown = (val) =>
+    updateDraft((prev) => ({ ...prev, bpUnknown: val, activeTestCaseId: null, crispOverride: null }));
+  const setPainScore = (val) =>
+    updateDraft((prev) => ({ ...prev, painScore: val, activeTestCaseId: null, crispOverride: null }));
+  const setSelectedUrine = (val) =>
+    updateDraft((prev) => ({ ...prev, selectedUrine: val, activeTestCaseId: null, crispOverride: null }));
+  const setSelectedBody = (val) =>
+    updateDraft((prev) => ({ ...prev, selectedBody: val, activeTestCaseId: null, crispOverride: null }));
+  const setSelectedHistory = (val) =>
+    updateDraft((prev) => ({ ...prev, selectedHistory: val, activeTestCaseId: null, crispOverride: null }));
+  const setSelectedRedFlags = (val) =>
+    updateDraft((prev) => ({ ...prev, selectedRedFlags: val, activeTestCaseId: null, crispOverride: null }));
   const setHasSubmitted = (val) => updateDraft((prev) => ({ ...prev, hasSubmitted: val }));
 
   const [justReset, setJustReset] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isTestBoardOpen, setIsTestBoardOpen] = useState(() => Boolean(activeTestCaseId));
+  const [testCaseFilter, setTestCaseFilter] = useState('all');
 
   const fuzzyPayload = useMemo(() => {
+    if (crispOverride) {
+      return crispOverride;
+    }
+
     const sumWeights = (options, selectedIds) =>
       Math.min(
         10,
@@ -132,7 +150,7 @@ export default function Detection({
       riwayat_kesehatan: sumWeights(HISTORY_OPTIONS, selectedHistory),
       ada_gejala_bahaya: selectedRedFlags.length > 0
     };
-  }, [bpValue, bpUnknown, painScore, selectedUrine, selectedBody, selectedHistory, selectedRedFlags]);
+  }, [crispOverride, bpValue, bpUnknown, painScore, selectedUrine, selectedBody, selectedHistory, selectedRedFlags]);
 
   const [localAssessment, setLocalAssessment] = useState(() => evaluateMamdaniLocal(fuzzyPayload));
   const assessment = propAssessment || localAssessment;
@@ -349,7 +367,9 @@ export default function Detection({
       selectedBody: [],
       selectedHistory: [],
       selectedRedFlags: [],
-      hasSubmitted: false
+      hasSubmitted: false,
+      activeTestCaseId: null,
+      crispOverride: null
     });
     setJustReset(true);
     if (resetTimerRef.current) {
@@ -359,6 +379,44 @@ export default function Detection({
       setJustReset(false);
     }, 1400);
   };
+
+  const handleApplyTestCase = (testCase) => {
+    updateDraft({
+      ...testCase.ui,
+      hasSubmitted: true,
+      activeTestCaseId: testCase.id,
+      crispOverride: { ...testCase.input }
+    });
+  };
+
+  const handleClearTestCase = () => {
+    updateDraft((prev) => ({
+      ...prev,
+      activeTestCaseId: null,
+      crispOverride: null
+    }));
+  };
+
+  const activeTestCase = useMemo(
+    () => UAS_TEST_CASES.find((item) => item.id === activeTestCaseId) || null,
+    [activeTestCaseId]
+  );
+
+  const filteredTestCases = useMemo(() => {
+    if (testCaseFilter === 'manual') {
+      return UAS_TEST_CASES.filter((item) => item.manual_case);
+    }
+    if (testCaseFilter === 'low') {
+      return UAS_TEST_CASES.filter((item) => item.expected_kategori === 'Rendah');
+    }
+    if (testCaseFilter === 'medium') {
+      return UAS_TEST_CASES.filter((item) => item.expected_kategori === 'Sedang');
+    }
+    if (testCaseFilter === 'high') {
+      return UAS_TEST_CASES.filter((item) => item.expected_kategori === 'Tinggi');
+    }
+    return UAS_TEST_CASES;
+  }, [testCaseFilter]);
 
   const handleExplicitSubmit = async (e) => {
     e.preventDefault();
@@ -439,6 +497,9 @@ export default function Detection({
   const riskTone = getToneFromRisk(assessment.kategori_risiko);
   const skorPersentase = assessment.skor_persentase ?? assessment.skor_risiko ?? 0;
   const clampedMarker = Math.max(3, Math.min(97, skorPersentase));
+  const activeTestCaseRelError = activeTestCase
+    ? (Math.abs(skorPersentase - activeTestCase.manual_centroid) / Math.max(activeTestCase.manual_centroid, 1e-6)) * 100
+    : null;
   const dominantDetails = assessment.faktor_dominan_detail || [];
   const tipsRekomendasi = assessment.tips_rekomendasi || [];
   const artikelTerkait = useMemo(() => {
@@ -520,6 +581,153 @@ export default function Detection({
             </div>
           </motion.div>
         </div>
+
+        {/* PAPAN VALIDASI 10 KASUS UJI UAS (COLLAPSIBLE) */}
+        <section className="uas-testboard-section" aria-label="Papan Validasi 10 Kasus Uji UAS">
+          <div className={`uas-testboard-shell ${activeTestCase ? 'has-active-case' : ''}`}>
+            <div className="uas-testboard-bar">
+              <div className="uas-testboard-bar-copy">
+                <span className="pill-tag pill-yellow">Validasi UAS · 10 Kasus Uji</span>
+                <p className="uas-testboard-bar-title">
+                  {activeTestCase
+                    ? `Aktif: ${activeTestCase.nama}`
+                    : 'Uji Coba 10 Skenario Klinis & 2 Kasus Perhitungan Manual (< 1% Galat)'}
+                </p>
+                {activeTestCase && (
+                  <p className="uas-testboard-bar-meta">
+                    Aplikasi: <strong>{skorPersentase}%</strong> &middot; Manual:{' '}
+                    <strong>{activeTestCase.manual_centroid.toFixed(4)}%</strong> &middot; Galat:{' '}
+                    <strong>{activeTestCaseRelError.toFixed(4)}%</strong> (
+                    {activeTestCaseRelError < 1 ? 'Valid < 1%' : 'Perlu Cek'})
+                  </p>
+                )}
+              </div>
+
+              <div className="uas-testboard-bar-actions">
+                {activeTestCase && (
+                  <button
+                    type="button"
+                    className="btn-testboard-clear"
+                    onClick={handleClearTestCase}
+                  >
+                    Keluar dari Preset
+                  </button>
+                )}
+                <motion.button
+                  type="button"
+                  className="btn-testboard-toggle"
+                  onClick={() => setIsTestBoardOpen((prev) => !prev)}
+                  aria-expanded={isTestBoardOpen}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={INTERACTIVE_SPRING}
+                >
+                  <span>{isTestBoardOpen ? 'Tutup Papan Uji' : 'Buka 10 Kasus Uji'}</span>
+                  <ArrowIcon
+                    direction={isTestBoardOpen ? 'left' : 'right'}
+                    className="ref-arrow-icon"
+                  />
+                </motion.button>
+              </div>
+            </div>
+
+            <AnimatePresence initial={false}>
+              {isTestBoardOpen && (
+                <motion.div
+                  key="uas-testboard-body"
+                  className="uas-testboard-body"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <div className="uas-testboard-filter-row" role="group" aria-label="Filter 10 kasus uji">
+                    {[
+                      { key: 'all', label: 'Semua (10)' },
+                      { key: 'manual', label: 'Uji Manual (2)' },
+                      { key: 'low', label: 'Risiko Rendah (3)' },
+                      { key: 'medium', label: 'Risiko Sedang (3)' },
+                      { key: 'high', label: 'Tinggi & Darurat (4)' }
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        className={`rules-filter-pill ${testCaseFilter === tab.key ? 'active' : ''}`}
+                        onClick={() => setTestCaseFilter(tab.key)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeTestCase && (
+                    <div className="uas-verification-banner">
+                      <div className="uas-verif-inputs">
+                        <span className="uas-verif-label">Input Crisp Terkunci (0–10):</span>
+                        <span className="uas-crisp-chip">TD: {activeTestCase.input.tekanan_darah}</span>
+                        <span className="uas-crisp-chip">Nyeri: {activeTestCase.input.nyeri_pinggang}</span>
+                        <span className="uas-crisp-chip">BAK: {activeTestCase.input.keluhan_bak}</span>
+                        <span className="uas-crisp-chip">Tubuh: {activeTestCase.input.kondisi_tubuh}</span>
+                        <span className="uas-crisp-chip">Riwayat: {activeTestCase.input.riwayat_kesehatan}</span>
+                        {activeTestCase.input.ada_gejala_bahaya && (
+                          <span className="uas-crisp-chip is-red-flag">Red Flag: Ya</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-testboard-detail"
+                        onClick={() => onOpenFuzzyDetail?.()}
+                      >
+                        <span>Lihat Kurva &amp; Aturan Aktif</span>
+                        <ArrowIcon className="ref-arrow-icon" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="uas-cases-grid">
+                    {filteredTestCases.map((tc) => {
+                      const isActive = activeTestCaseId === tc.id;
+                      const caseTone = getToneFromRisk(tc.expected_kategori);
+                      return (
+                        <button
+                          key={tc.id}
+                          type="button"
+                          className={`uas-case-card ${isActive ? 'is-active' : ''}`}
+                          onClick={() => handleApplyTestCase(tc)}
+                        >
+                          <div className="uas-case-head">
+                            <span className="uas-case-num">#{String(tc.id).padStart(2, '0')}</span>
+                            <div className="uas-case-badges">
+                              {tc.manual_case && (
+                                <span className="uas-badge-manual">Uji Manual</span>
+                              )}
+                              {tc.expected_red_flag && (
+                                <span className="uas-badge-redflag">Red Flag</span>
+                              )}
+                              <span className={`uas-badge-risk tone-${caseTone}`}>
+                                {tc.expected_kategori}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="uas-case-title">{tc.nama}</p>
+                          <p className="uas-case-vignet">{tc.vignet}</p>
+                          <div className="uas-case-foot">
+                            <span>
+                              Crisp: [{tc.input.tekanan_darah}, {tc.input.nyeri_pinggang},{' '}
+                              {tc.input.keluhan_bak}, {tc.input.kondisi_tubuh},{' '}
+                              {tc.input.riwayat_kesehatan}]
+                            </span>
+                            <strong>Z* Manual: {tc.manual_centroid.toFixed(2)}%</strong>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </section>
 
         {/* BANNER PERINGATAN GEJALA BERAT (RED FLAG #ff0000) */}
         <AnimatePresence initial={false}>

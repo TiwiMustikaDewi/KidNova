@@ -38,6 +38,279 @@ export const RED_FLAG_OPTIONS = [
   { id: 'edema_dyspnea', text: 'Bengkak hebat di kaki atau wajah disertai sesak napas' }
 ];
 
+export const UAS_TEST_CASES = [
+  {
+    id: 1,
+    nama: 'Kasus 1: Ekstrem Bawah — Semua Normal / Sehat',
+    kategori_uji: 'Ekstrem Bawah',
+    manual_case: true,
+    expected_kategori: 'Rendah',
+    expected_red_flag: false,
+    manual_centroid: 17.9505,
+    vignet: 'Pria 28 thn, TD 110 mmHg, tanpa nyeri pinggang, tanpa keluhan BAK, tubuh bugar, tanpa riwayat penyakit.',
+    input: {
+      tekanan_darah: 1.3,
+      nyeri_pinggang: 0.0,
+      keluhan_bak: 0.0,
+      kondisi_tubuh: 0.0,
+      riwayat_kesehatan: 0.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 110,
+      bpUnknown: false,
+      painScore: 0,
+      selectedUrine: [],
+      selectedBody: [],
+      selectedHistory: [],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 2,
+    nama: 'Kasus 2: Ekstrem Bawah — Keluhan Ringan Minimal',
+    kategori_uji: 'Ekstrem Bawah',
+    manual_case: false,
+    expected_kategori: 'Rendah',
+    expected_red_flag: false,
+    manual_centroid: 17.9505,
+    vignet: 'Pria 35 thn, TD 120 mmHg, pegal pinggang ringan, tidak ada keluhan BAK, nafsu makan turun ringan, tanpa komorbid.',
+    input: {
+      tekanan_darah: 2.0,
+      nyeri_pinggang: 2.5,
+      keluhan_bak: 0.0,
+      kondisi_tubuh: 2.0,
+      riwayat_kesehatan: 0.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 120,
+      bpUnknown: false,
+      painScore: 2.5,
+      selectedUrine: [],
+      selectedBody: ['appetite'],
+      selectedHistory: [],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 3,
+    nama: 'Kasus 3: Normal — Faktor Risiko Tunggal Terkendali',
+    kategori_uji: 'Normal',
+    manual_case: false,
+    expected_kategori: 'Rendah',
+    expected_red_flag: false,
+    manual_centroid: 18.4515,
+    vignet: 'Wanita 46 thn, TD 125 mmHg, tanpa nyeri, sering BAK malam hari (nokturia), fisik baik, riwayat keluarga CKD.',
+    input: {
+      tekanan_darah: 2.75,
+      nyeri_pinggang: 0.0,
+      keluhan_bak: 2.0,
+      kondisi_tubuh: 0.0,
+      riwayat_kesehatan: 2.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 125,
+      bpUnknown: false,
+      painScore: 0,
+      selectedUrine: ['nocturia'],
+      selectedBody: [],
+      selectedHistory: ['family_ckd'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 4,
+    nama: 'Kasus 4: Transisi Rendah–Sedang (Overlap TD Waspada + BAK Berbusa)',
+    kategori_uji: 'Transisi Antar-Himpunan',
+    manual_case: true,
+    expected_kategori: 'Sedang',
+    expected_red_flag: false,
+    manual_centroid: 41.0473,
+    vignet: 'Wanita 54 thn, TD 133 mmHg, pegal ringan, urine berbusa + nokturia, lemas, riwayat NSAID + batu ginjal/ISK.',
+    input: {
+      tekanan_darah: 4.0,
+      nyeri_pinggang: 2.5,
+      keluhan_bak: 5.0,
+      kondisi_tubuh: 2.5,
+      riwayat_kesehatan: 5.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 133,
+      bpUnknown: false,
+      painScore: 2.5,
+      selectedUrine: ['foamy', 'nocturia'],
+      selectedBody: ['fatigue'],
+      selectedHistory: ['nsaid', 'prev_stone_uti'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 5,
+    nama: 'Kasus 5: Transisi Multi-Himpunan (Overlap 32 Aturan Aktif)',
+    kategori_uji: 'Transisi Antar-Himpunan',
+    manual_case: false,
+    expected_kategori: 'Sedang',
+    expected_red_flag: false,
+    manual_centroid: 58.6953,
+    vignet: 'Pria 56 thn, TD ~135 mmHg, nyeri pinggang transisi, keluhan BAK campuran (urine berbusa), lemas/bengkak ringan, riwayat hipertensi.',
+    input: {
+      tekanan_darah: 4.2,
+      nyeri_pinggang: 4.2,
+      keluhan_bak: 6.2,
+      kondisi_tubuh: 4.2,
+      riwayat_kesehatan: 4.2,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 135,
+      bpUnknown: false,
+      painScore: 5.0,
+      selectedUrine: ['foamy', 'cloudy'],
+      selectedBody: ['edema'],
+      selectedHistory: ['hypertension', 'age_50'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 6,
+    nama: 'Kasus 6: Risiko Sedang — Komorbid Metabolik + Proteinuria Awal',
+    kategori_uji: 'Sedang (Komorbid)',
+    manual_case: false,
+    expected_kategori: 'Sedang',
+    expected_red_flag: false,
+    manual_centroid: 55.0,
+    vignet: 'Pria 58 thn, TD 140 mmHg, pegal ringan, urine berbusa + nokturia, mudah lemas, diabetes + usia >= 50 thn.',
+    input: {
+      tekanan_darah: 5.0,
+      nyeri_pinggang: 2.5,
+      keluhan_bak: 5.0,
+      kondisi_tubuh: 2.5,
+      riwayat_kesehatan: 5.5,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 140,
+      bpUnknown: false,
+      painScore: 2.5,
+      selectedUrine: ['foamy', 'nocturia'],
+      selectedBody: ['fatigue'],
+      selectedHistory: ['diabetes', 'age_50'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 7,
+    nama: 'Kasus 7: Transisi Sedang–Tinggi — Hipertensi + BAK & Tubuh Berat',
+    kategori_uji: 'Transisi Sedang-Tinggi',
+    manual_case: false,
+    expected_kategori: 'Tinggi',
+    expected_red_flag: false,
+    manual_centroid: 84.3251,
+    vignet: 'Wanita 62 thn, TD 155 mmHg, nyeri sedang, berbusa + oliguria, bengkak + demam, hipertensi + diabetes + usia >= 50 thn.',
+    input: {
+      tekanan_darah: 6.5,
+      nyeri_pinggang: 5.0,
+      keluhan_bak: 6.5,
+      kondisi_tubuh: 6.5,
+      riwayat_kesehatan: 9.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 155,
+      bpUnknown: false,
+      painScore: 5.0,
+      selectedUrine: ['foamy', 'oliguria'],
+      selectedBody: ['edema', 'fever'],
+      selectedHistory: ['diabetes', 'hypertension', 'age_50'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 8,
+    nama: 'Kasus 8: Risiko Tinggi — Kombinasi Kritis BAK + Kondisi Tubuh',
+    kategori_uji: 'Tinggi (Simptomatik)',
+    manual_case: false,
+    expected_kategori: 'Tinggi',
+    expected_red_flag: false,
+    manual_centroid: 85.1583,
+    vignet: 'Pria 44 thn, TD 127 mmHg, pegal ringan, urine berbusa + oliguria + keruh, bengkak + lemas + mual, konsumsi NSAID/jamu.',
+    input: {
+      tekanan_darah: 3.0,
+      nyeri_pinggang: 2.5,
+      keluhan_bak: 9.0,
+      kondisi_tubuh: 8.5,
+      riwayat_kesehatan: 2.5,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 127,
+      bpUnknown: false,
+      painScore: 2.5,
+      selectedUrine: ['foamy', 'oliguria', 'cloudy'],
+      selectedBody: ['edema', 'fatigue', 'nausea'],
+      selectedHistory: ['nsaid'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 9,
+    nama: 'Kasus 9: Ekstrem Atas — Multi-Faktor Berat & Komorbid Lengkap',
+    kategori_uji: 'Ekstrem Atas',
+    manual_case: false,
+    expected_kategori: 'Tinggi',
+    expected_red_flag: false,
+    manual_centroid: 85.9347,
+    vignet: 'Pria 72 thn, TD 190 mmHg, nyeri pinggang berat, seluruh gejala BAK & tubuh lengkap, DM + HT + NSAID + usia >= 50 thn.',
+    input: {
+      tekanan_darah: 9.5,
+      nyeri_pinggang: 8.5,
+      keluhan_bak: 10.0,
+      kondisi_tubuh: 10.0,
+      riwayat_kesehatan: 10.0,
+      ada_gejala_bahaya: false
+    },
+    ui: {
+      bpValue: 190,
+      bpUnknown: false,
+      painScore: 8.5,
+      selectedUrine: ['dysuria', 'nocturia', 'foamy', 'cloudy', 'incomplete', 'oliguria'],
+      selectedBody: ['edema', 'fatigue', 'nausea', 'appetite', 'fever', 'itch_cramp'],
+      selectedHistory: ['diabetes', 'hypertension', 'nsaid', 'prev_stone_uti', 'family_ckd', 'age_50'],
+      selectedRedFlags: []
+    }
+  },
+  {
+    id: 10,
+    nama: 'Kasus 10: Red Flag Override IGD — Hematuria Akut (Skor Input Rendah)',
+    kategori_uji: 'Red Flag Darurat',
+    manual_case: false,
+    expected_kategori: 'Tinggi',
+    expected_red_flag: true,
+    manual_centroid: 17.9505,
+    vignet: 'Pria 32 thn, TD 118 mmHg, pegal ringan, nokturia ringan, fisik normal, riwayat batu ginjal, TAPI urine berdarah segar.',
+    input: {
+      tekanan_darah: 1.87,
+      nyeri_pinggang: 2.5,
+      keluhan_bak: 2.0,
+      kondisi_tubuh: 0.0,
+      riwayat_kesehatan: 2.5,
+      ada_gejala_bahaya: true
+    },
+    ui: {
+      bpValue: 118,
+      bpUnknown: false,
+      painScore: 2.5,
+      selectedUrine: ['nocturia'],
+      selectedBody: [],
+      selectedHistory: ['prev_stone_uti'],
+      selectedRedFlags: ['hematuria']
+    }
+  }
+];
+
 export function systolicToFuzzyScore(bpValue, bpUnknown = false) {
   if (bpUnknown) {
     return 2.0;

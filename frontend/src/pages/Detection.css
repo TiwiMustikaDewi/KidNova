@@ -2934,6 +2934,304 @@
 }
 
 /* =========================================================
+   UAS 10 TEST CASES VALIDATION BOARD
+   ========================================================= */
+.uas-testboard-section {
+  margin-bottom: 1.75rem;
+}
+
+.uas-testboard-shell {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 1.05rem 1.35rem;
+  box-shadow: var(--shadow-soft);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.uas-testboard-shell.has-active-case {
+  border-color: rgba(32, 0, 221, 0.38);
+  background: linear-gradient(180deg, rgba(32, 0, 221, 0.04) 0%, var(--color-surface) 100%);
+}
+
+.uas-testboard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+
+.uas-testboard-bar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.uas-testboard-bar-copy .pill-tag {
+  align-self: flex-start;
+}
+
+.uas-testboard-bar-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.uas-testboard-bar-meta {
+  font-size: 0.8rem;
+  color: var(--color-ink);
+}
+
+.uas-testboard-bar-meta strong {
+  color: var(--color-blue);
+}
+
+.uas-testboard-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.btn-testboard-toggle,
+.btn-testboard-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(32, 0, 221, 0.25);
+  background: var(--color-bg);
+  color: var(--color-blue);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-testboard-toggle:hover,
+.btn-testboard-detail:hover {
+  background: var(--color-blue);
+  border-color: var(--color-blue);
+  color: #ffffff;
+}
+
+.btn-testboard-clear {
+  padding: 0.5rem 0.95rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-testboard-clear:hover {
+  border-color: var(--color-navy);
+  color: var(--color-navy);
+}
+
+.uas-testboard-body {
+  overflow: hidden;
+  padding-top: 1.05rem;
+  margin-top: 1.05rem;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.uas-testboard-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.uas-verification-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(32, 0, 221, 0.22);
+  background: var(--color-bg);
+}
+
+.uas-verif-inputs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.uas-verif-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  margin-right: 0.2rem;
+}
+
+.uas-crisp-chip {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.uas-crisp-chip.is-red-flag {
+  background: var(--color-red-soft);
+  border-color: rgba(255, 0, 0, 0.35);
+  color: var(--color-red);
+}
+
+.uas-cases-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.uas-case-card {
+  text-align: left;
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.uas-case-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(32, 0, 221, 0.38);
+  box-shadow: var(--shadow-soft);
+}
+
+.uas-case-card.is-active {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 2px rgba(32, 0, 221, 0.16);
+}
+
+.uas-case-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.uas-case-num {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--color-blue);
+}
+
+.uas-case-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.uas-badge-manual,
+.uas-badge-redflag,
+.uas-badge-risk {
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.uas-badge-manual {
+  background: var(--color-yellow);
+  color: #02113e;
+}
+
+.uas-badge-redflag {
+  background: var(--color-red);
+  color: #ffffff;
+}
+
+.uas-badge-risk.tone-low {
+  background: rgba(32, 0, 221, 0.1);
+  color: var(--color-blue);
+}
+
+.uas-badge-risk.tone-medium {
+  background: rgba(255, 214, 0, 0.32);
+  color: #02113e;
+}
+
+.uas-badge-risk.tone-high {
+  background: var(--color-red-soft);
+  color: var(--color-red);
+}
+
+.uas-case-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  line-height: 1.35;
+}
+
+.uas-case-vignet {
+  font-size: 0.76rem;
+  color: var(--color-ink);
+  line-height: 1.45;
+}
+
+.uas-case-foot {
+  margin-top: auto;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--color-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: var(--color-ink);
+}
+
+.uas-case-foot strong {
+  color: var(--color-navy);
+}
+
+[data-theme='dark'] .uas-testboard-shell,
+[data-theme='dark'] .uas-verification-banner,
+[data-theme='dark'] .uas-case-card {
+  background: #0d162d;
+  border-color: #1c2b4d;
+}
+
+[data-theme='dark'] .uas-testboard-bar-meta strong,
+[data-theme='dark'] .uas-case-num,
+[data-theme='dark'] .btn-testboard-toggle,
+[data-theme='dark'] .btn-testboard-detail {
+  color: #a5b4fc;
+}
+
+[data-theme='dark'] .btn-testboard-toggle:hover,
+[data-theme='dark'] .btn-testboard-detail:hover {
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .uas-cases-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
    PDF EXPORT BUTTON & A4 PRINT SUMMARY SHEET
    ========================================================= */
 .result-pdf-actions {

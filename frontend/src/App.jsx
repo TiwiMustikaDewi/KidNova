@@ -21,7 +21,9 @@ const INITIAL_DRAFT = {
   selectedBody: [],
   selectedHistory: [],
   selectedRedFlags: [],
-  hasSubmitted: false
+  hasSubmitted: false,
+  activeTestCaseId: null,
+  crispOverride: null
 };
 
 export default function App() {

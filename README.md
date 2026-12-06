@@ -1,70 +1,105 @@
-# KidnNova — Sistem Pakar Deteksi Dini & Edukasi Risiko Penyakit Ginjal (Fuzzy Logic Mamdani)
+# KidNova — Sistem Pakar Deteksi Dini Risiko Penyakit Ginjal (Fuzzy Logic Mamdani)
 
-> **Tugas UAS – Proyek Sistem Pakar (Sispak)**  
-> Implementasi Kecerdasan Buatan berbasis **Fuzzy Logic (Metode Mamdani)** untuk skrining awal risiko 3 gangguan ginjal + deteksi tanda bahaya darurat medis.
-> **Platform Name: KidnNova** • **Typography: Poppins** • **Bespoke Health-Tech Design**
+> **Tugas UAS – Proyek Sistem Pakar (`COM620305`)**  
+> Implementasi Sistem Inferensi **Fuzzy Logic Metode Mamdani (243 Aturan)** berbasis pedoman klinis **KDIGO 2024** dan **SCORED (Bang et al., 2007)** untuk skrining awal risiko gangguan ginjal beserta deteksi tanda bahaya darurat medis (*Red Flag*).
 
 ---
 
 ## 1. Gambaran Umum & Arsitektur Sistem
 
-Proyek ini dibangun menggunakan arsitektur microservice 3 komponen:
-1. **Frontend (`frontend/`)**: React.js (Vite) berjalan di **Port 5173**  
-   - Desain medis ramah pengguna (Multi-step Wizard 3 Langkah).
-   - Menampilkan 4 kotak informasi hasil (Status Utama, Grafik 3 Risiko, Panduan Dokter, Kartu Edukasi Resmi).
-   - Fitur Cetak / Unduh Ringkasan Medis (PDF) lengkap dengan disclaimer.
-   - Papan 15 Kasus Uji terintegrasi.
-2. **Backend Web & Database (`backend-laravel/`)**: Laravel (PHP 8.3) berjalan di **Port 8000**  
-   - Mengelola endpoint REST API (`/api/skrining`, `/api/riwayat`, `/api/edukasi`, `/api/auth`).
-   - Menyimpan 3 tabel database SQLite: `users`, `riwayat_skrining`, dan `referensi_edukasi`.
-   - Mengambil artikel kesehatan resmi yang cocok secara otomatis.
-   - Bertindak sebagai penghubung dan fallback engine ke service Python.
-3. **Fuzzy Service (`fuzzy-service/`)**: Python (FastAPI + scikit-fuzzy) berjalan di **Port 8001**  
-   - Menghitung fungsi keanggotaan trapesium dan segitiga.
-   - Melakukan penalaran aturan implikasi Min-Max Mamdani.
-   - Melakukan defuzzifikasi Centroid (Center of Gravity) untuk menghasilkan skor risiko persentase (0–100%).
+KidNova dibangun menggunakan arsitektur **3-tier stateless** dengan koherensi penuh antar-layer:
+
+1. **Frontend (`frontend/`)**: React 18 + Vite (Port **5173**)
+   - Antarmuka ramah pengguna dengan alur **Input – Proses Perhitungan Fuzzy – Output**.
+   - **Papan Validasi 10 Kasus Uji (UAS)** terintegrasi di halaman Deteksi (termasuk 2 skenario verifikasi perhitungan manual dengan kontrol galat `< 1%`).
+   - Halaman **Detail Perhitungan Fuzzy Mamdani** (`FuzzyDetail`) yang menampilkan tabel derajat keanggotaan ($\mu$), grafik kurva input interaktif (hover tooltip), daftar aturan terpicu (`fired_rules` dengan $\alpha$-predikat), kurva agregasi MAX + titik Centroid, serta ringkasan validasi empiris UCI CKD.
+   - Fitur **Simpan / Cetak Ringkasan PDF** (`PrintScreeningReport`) lengkap dengan disclaimer medis.
+2. **Backend API (`app/`, `routes/api.php`)**: Laravel 13 / PHP 8.3 (Port **8000**)
+   - API stateless: `GET /api/health`, `POST /api/skrining`, dan `GET /api/edukasi`.
+   - Menghubungkan input ke microservice Python (`FuzzyServiceConnector`), lengkap dengan *internal PHP Mamdani 243-rule fallback* yang identik secara matematis bila layanan Python offline.
+   - Mengkurasi tips pencegahan/penanganan (`KidneyTipsCurator`) dan artikel medis terpercaya (`RealtimeArticleService`) dari tabel `articles` (Kemenkes RI, Alodokter, Halodoc, serta opsi integrasi real-time NIH MedlinePlus & Europe PMC saat `ARTICLE_SOURCE_SCOPE=all`).
+3. **Fuzzy Service (`fuzzy-service/`)**: Python FastAPI + `scikit-fuzzy` (Port **8001**)
+   - Endpoint: `GET /`, `GET /health`, `POST /calculate`, `GET /test-cases`, serta dokumentasi interaktif Swagger UI di `http://localhost:8001/docs`.
+   - Menjalankan fuzzifikasi trapesium & segitiga, evaluasi 243 aturan ($3^5$) dengan operator `MIN` (AND), agregasi `MAX`, dan defuzzifikasi **Centroid** ($\Delta z = 0.1$).
 
 ---
 
-## 2. Parameter Input & Output Fuzzy Logic
+## 2. Pemodelan Matematis Fuzzy Mamdani
 
-### 7 Variabel Input
-1. **Usia** (15 – 90 tahun): Muda, Dewasa, Lansia
-2. **Riwayat Kesehatan** (Skala 0 – 10): Hipertensi, Diabetes, Obat nyeri rutin NSAID (Rendah, Sedang, Tinggi)
-3. **Gejala Fisik & Urin** (Skala 0 – 10): Bengkak kaki/wajah, Urin berbusa, Cepat lelah (Ringan, Sedang, Berat)
-4. **Nyeri Pinggang & Warna Urin** (Skala 0 – 10): Nyeri kolik tajam, Urin keruh/merah (Ringan, Sedang, Berat)
-5. **Gejala Infeksi** (Skala 0 – 10): Demam/menggigil, Perih BAK, Anyang-anyangan (Ringan, Sedang, Berat)
-6. **Kebiasaan Minum & Pola Hidup** (Skala 0 – 10): Jarang minum air putih, Konsumsi garam/manis (Baik, Cukup, Buruk)
-7. **Tanda Bahaya (Darurat)**: Tidak bisa kencing sama sekali, Nyeri luar biasa, Demam tinggi + muntah (Ya / Tidak -> Rujukan Langsung ke IGD)
+### 5 Variabel Input Crisp (Semesta Pembicaraan: `0 – 10`) + 1 Indikator Darurat
+1. **Tekanan Darah (`tekanan_darah`, bobot klinis `1.0`)** — konversi tekanan darah sistolik (90–200 mmHg) ke skala `0–10`.  
+   Himpunan: `Normal`, `Waspada`, `Tinggi`
+2. **Nyeri Pinggang (`nyeri_pinggang`, bobot klinis `1.0`)** — tingkat nyeri pinggang/punggung bawah (`0, 2.5, 5.0, 8.5`).  
+   Himpunan: `Ringan`, `Sedang`, `Berat`
+3. **Keluhan Buang Air Kecil (`keluhan_bak`, bobot klinis `1.3`)** — akumulasi gejala berkemih (disuria, nokturia, urine berbusa, keruh, anyang-anyangan, oliguria), dibatasi maksimal `10`.  
+   Himpunan: `Ringan`, `Sedang`, `Berat`
+4. **Kondisi Tubuh (`kondisi_tubuh`, bobot klinis `1.2`)** — akumulasi gejala sistemik (edema, lemas, mual, turun nafsu makan, demam, gatal/kram), dibatasi maksimal `10`.  
+   Himpunan: `Ringan`, `Sedang`, `Berat`
+5. **Riwayat Kesehatan (`riwayat_kesehatan`, bobot klinis `1.3`)** — akumulasi faktor risiko (diabetes, hipertensi, konsumsi NSAID/jamu rutin, riwayat batu ginjal/ISK, riwayat keluarga CKD, usia $\ge 50$ tahun), dibatasi maksimal `10`.  
+   Himpunan: `Rendah`, `Sedang`, `Tinggi`
+6. **Tanda Bahaya Darurat (`ada_gejala_bahaya`, boolean)** — *Red Flag Override* (hematuria/urine berdarah segar, anuria 12–24 jam, atau bengkak hebat + sesak napas) yang langsung memicu status darurat IGD dan kategori `Tinggi`.
 
-### 3 Output Penyakit yang Dicek
-1. **Persentase Risiko Penyakit Ginjal Kronis (CKD)** (0–100%)
-2. **Persentase Risiko Batu Ginjal (Nephrolithiasis)** (0–100%)
-3. **Persentase Risiko Infeksi Ginjal / Saluran Kemih (ISK)** (0–100%)
+### Parameter Fungsi Keanggotaan Input (`0 – 10`)
+- **Himpunan Bawah (`Normal` / `Ringan` / `Rendah`):** Trapesium bahu kiri `[0.0, 0.0, 2.5, 4.5]`
+- **Himpunan Tengah (`Waspada` / `Sedang`):** Segitiga `[3.0, 5.0, 7.0]`
+- **Himpunan Atas (`Tinggi` / `Berat`):** Trapesium bahu kanan `[5.5, 7.5, 10.0, 10.0]`
 
-### Kategori Status & Warna
-- **0 – 39% (Risiko Rendah / Hijau)**: Kondisi aman, edukasi pola hidup pencegahan ginjal.
-- **40 – 69% (Perlu Waspada / Kuning)**: Gejala awal/faktor risiko sedang, jadwalkan cek dasar puskesmas/klinik.
-- **70 – 100% (Risiko Tinggi / Merah)**: Risiko cukup kuat, segera periksakan diri ke dokter spesialis (Sp.PD / Sp.U).
-- **Tanda Bahaya = True (Darurat / Merah Gelap)**: Segera kunjungi IGD Rumah Sakit terdekat!
+### 1 Variabel Output (`tingkat_risiko`, Semesta Pembicaraan: `0 – 100%`)
+- **Rendah:** Trapesium bahu kiri `[0.0, 0.0, 25.0, 45.0]` (Kategori `0 – 39.99%`)
+- **Sedang:** Segitiga `[35.0, 55.0, 75.0]` (Kategori `40.00 – 69.99%`)
+- **Tinggi:** Trapesium bahu kanan `[65.0, 80.0, 100.0, 100.0]` (Kategori `>= 70.00%` atau jika `ada_gejala_bahaya = true`)
 
----
-
-## 3. Sumber Edukasi Kesehatan Resmi (100%)
-
-Seluruh rekomendasi artikel pada aplikasi terhubung ke lembaga kesehatan resmi terpercaya:
-- **Kemenkes RI / Ayo Sehat**: Pencegahan Ginjal Kronis GERMAS, Edukasi Batu Saluran Kemih, Bahaya Anyang-anyangan.
-- **PERNEFRI (Perhimpunan Nefrologi Indonesia)**: Panduan Laju Filtrasi Glomerulus (eGFR), Kedaruratan Nefrologi.
-- **IAUI (Ikatan Ahli Urologi Indonesia)**: Panduan Penatalaksanaan Klinis Batu Saluran Kemih & Konsensus ISK.
-- **WHO (World Health Organization)**: Hipertensi & Komplikasi Ginjal, 8 Golden Rules for Kidney Health.
-- **National Kidney Foundation (NKF)**: Chronic Kidney Disease, Kidney Stones Minimally Invasive, Pyelonephritis.
+### Basis Aturan (`243 Rules = 3^5`)
+Seluruh $3^5 = 243$ kombinasi himpunan input dievaluasi dengan bobot klinis terstruktur (`CLINICAL_WEIGHTS`) dan operator logika `AND (MIN)`:
+- `tinggi` jika `(i_bak == 2 and (i_tubuh == 2 or i_riwayat == 2))` atau `total_bobot >= 6.8`
+- `sedang` jika `total_bobot >= 3.2`
+- `rendah` untuk kondisi lainnya
 
 ---
 
-## 4. Cara Menjalankan Program
+## 3. Rujukan Klinis & Validasi Empiris
 
-### Cara 1: Sekali Klik (Rekomendasi untuk Dosen / Penguji)
-Cukup jalankan file batch atau script powershell di root direktori:
+* **Rujukan Klinis Utama:**
+  - **KDIGO 2024** (*Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease*)
+  - **SCORED (Bang et al., 2007)** (*Screening for Occult Renal Disease*, *Arch Intern Med* 167(4): 374–381)
+* **Evaluasi Sekunder Dataset UCI Chronic Kidney Disease (ID: 336, Rubini et al., 2015):**
+  - Dievaluasi pada **224 baris data bersih** (`91` CKD, `133` Non-CKD) melalui `fuzzy-service/evaluate_uci_ckd.py`:
+    - **Akurasi KidNova:** `94,20%` (vs SCORED baseline `81,70%`)
+    - **Spesifisitas:** `100,0%` (`133/133` TN, `0` FP)
+    - **Sensitivitas & F1-Score:** `85,71%` & `92,31%` (`78/91` TP)
+    - **Keselarasan terhadap SCORED:** `83,93%` (`188/224` pasien searah)
+
+---
+
+## 4. Cara Instalasi & Menjalankan Program
+
+### Prasyarat
+- PHP `>= 8.3` & Composer
+- Node.js & npm
+- Python `>= 3.10` (disarankan menggunakan virtual environment `fuzzy-service/.venv`)
+
+### Instalasi Pertama Kali
+1. **Backend Laravel & SQLite:**
+   ```bash
+   composer install
+   php artisan migrate --seed
+   ```
+2. **Microservice Python Fuzzy (`fuzzy-service/.venv`):**
+   ```bash
+   cd fuzzy-service
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+3. **Frontend React (Vite):**
+   ```bash
+   cd frontend
+   npm install
+   npm run build
+   ```
+
+### Menjalankan Aplikasi (Sekali Klik — Windows)
+Jalankan salah satu script di root direktori (otomatis memakai `fuzzy-service\.venv\Scripts\python.exe` bila tersedia):
 ```cmd
 start_all.bat
 ```
@@ -72,60 +107,47 @@ atau via PowerShell:
 ```powershell
 .\start_all.ps1
 ```
-Script akan otomatis membuka 3 jendela terminal terpisah untuk menjalankan Python (8001), Laravel (8000), dan React (5173).
+
+### Menjalankan Secara Manual per Layanan
+1. **Microservice Python (Port 8001):**
+   ```bash
+   cd fuzzy-service
+   .venv\Scripts\python.exe main.py
+   ```
+2. **Backend Laravel (Port 8000):**
+   ```bash
+   php artisan serve --port=8000
+   ```
+3. **Frontend React Vite (Port 5173):**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+   Buka browser di `http://localhost:5173` (atau langsung akses `http://localhost:8000` jika sudah menjalankan `npm run build` di `frontend/`).
 
 ---
 
-### Cara 2: Manual per Layanan
+## 5. Pengujian Sistem (10 Kasus Uji & Feature Test)
 
-#### Layanan 1: Microservice Python (Port 8001)
+### A. Pengujian Mesin Fuzzy & Validasi Manual (10 Kasus Uji)
 ```bash
-cd fuzzy-service
-python main.py
+fuzzy-service\.venv\Scripts\python.exe fuzzy-service\test_fuzzy.py
 ```
-*(Swagger UI Dokumentasi API dapat dibuka di: `http://localhost:8001/docs`)*
+Mencakup **10 skenario uji** (Ekstrem Bawah, Normal, Transisi Antar-Himpunan, Sedang, Tinggi, Ekstrem Atas, dan Red Flag Override) serta **2 skenario validasi perhitungan manual** (`Kasus 1` = `17.98%` vs manual `17.9505%` galat `0.1643%`; `Kasus 4` = `41.07%` vs manual `41.0473%` galat `0.0553%` — seluruh galat `< 1%`).  
+Semua 10 skenario ini juga dapat langsung dicoba melalui **Papan Validasi 10 Kasus Uji** di halaman Deteksi UI.
 
-#### Layanan 2: Backend Laravel (Port 8000)
+### B. Evaluasi Dataset Klinis UCI CKD (`n = 224`)
 ```bash
-php artisan serve --port=8000
+fuzzy-service\.venv\Scripts\python.exe fuzzy-service\evaluate_uci_ckd.py
 ```
-*(Backend API & database SQLite siap di: `http://localhost:8000/api`)*
 
-#### Layanan 3: Frontend React Vite (Port 5173)
+### C. Pengujian Backend Laravel Feature Test
 ```bash
-cd frontend
-npm run dev
+php vendor\bin\phpunit tests\Feature\SkriningApiTest.php
 ```
-*(Buka browser di: `http://localhost:5173`)*
+*(Memverifikasi health check, validasi rentang input, perhitungan fallback Mamdani 243 aturan, integrasi artikel real-time MedlinePlus/Europe PMC, Red Flag override, dan endpoint edukasi stateless).*
 
 ---
 
-## 5. Pengujian 15 Kasus Uji (Target 100% Lulus)
-
-Sesuai ketentuan target proyek, telah diuji 15 skenario klinis berbeda:
-- **Kasus 1 - 4**: Kondisi Aman / Risiko Rendah (Semua teruji: < 40% - PASSED)
-- **Kasus 5 - 10**: Kondisi Perlu Waspada (Semua teruji: 40% - 69% - PASSED)
-- **Kasus 11 - 14**: Kondisi Risiko Tinggi (Semua teruji: >= 70% - PASSED)
-- **Kasus 15**: Kondisi Darurat Medis / Tanda Bahaya Anuria (Semua teruji: Rujukan IGD - PASSED)
-
-Untuk menjalankan script otomatis pengujian 15 kasus:
-```bash
-python fuzzy-service/test_fuzzy.py
-```
-Hasil: **15 / 15 Kasus Uji Lulus 100%**.
-
----
-
-## 6. Pengujian Backend Laravel Feature Test
-```bash
-php artisan test --filter=SkriningApiTest
-```
-Hasil: **5 / 5 Tests PASSED (28 assertions)**.
-
----
-
-## 7. Peringatan Medis (Disclaimer)
-Web ini dibuat untuk tujuan edukasi dan skrining awal kecerdasan buatan berbasis logika fuzzy, dan **bukan merupakan alat diagnosis atau pengganti konsultasi dokter**. Peringatan ini dicantumkan secara wajib pada:
-1. Halaman Awal (dengan kotak persetujuan sebelum skrining)
-2. Halaman Hasil Skrining
-3. Lembar Cetak / Unduh Dokumen Ringkasan PDF
+## 6. Peringatan Medis (*Disclaimer*)
+Aplikasi ini dikembangkan untuk tujuan edukasi dan skrining awal kecerdasan buatan berbasis logika fuzzy, dan **bukan merupakan alat diagnosis medis maupun pengganti konsultasi dokter**.
