@@ -7,20 +7,31 @@
 
 ## 1. Gambaran Umum & Arsitektur Sistem
 
-KidNova dibangun menggunakan arsitektur **3-tier stateless** dengan koherensi penuh antar-layer:
+KidNova dibangun menggunakan arsitektur **4-container microservices** yang terorkestrasi melalui Docker Compose dengan koherensi penuh antar-layer:
 
-1. **Frontend (`frontend/`)**: React 18 + Vite (Port **5173**)
+1. **Frontend (`frontend/`, service `frontend`)**: React 18 + Vite (Port **5173**)
    - Antarmuka ramah pengguna dengan alur **Input – Proses Perhitungan Fuzzy – Output**.
    - **Papan Validasi 10 Kasus Uji (UAS)** terintegrasi di halaman Deteksi (termasuk 2 skenario verifikasi perhitungan manual dengan kontrol galat `< 1%`).
    - Halaman **Detail Perhitungan Fuzzy Mamdani** (`FuzzyDetail`) yang menampilkan tabel derajat keanggotaan ($\mu$), grafik kurva input interaktif (hover tooltip), daftar aturan terpicu (`fired_rules` dengan $\alpha$-predikat), kurva agregasi MAX + titik Centroid, serta ringkasan validasi empiris UCI CKD.
    - Fitur **Simpan / Cetak Ringkasan PDF** (`PrintScreeningReport`) lengkap dengan disclaimer medis.
-2. **Backend API (`app/`, `routes/api.php`)**: Laravel 13 / PHP 8.3 (Port **8000**)
+2. **Backend API (`app/`, `routes/api.php`, service `backend`)**: Laravel 13 / PHP 8.3 (Port **8000**)
    - API stateless: `GET /api/health`, `POST /api/skrining`, dan `GET /api/edukasi`.
-   - Menghubungkan input ke microservice Python (`FuzzyServiceConnector`), lengkap dengan *internal PHP Mamdani 243-rule fallback* yang identik secara matematis bila layanan Python offline.
-   - Mengkurasi tips pencegahan/penanganan (`KidneyTipsCurator`) dan artikel medis terpercaya (`RealtimeArticleService`) dari tabel `articles` (Kemenkes RI, Alodokter, Halodoc, serta opsi integrasi real-time NIH MedlinePlus & Europe PMC saat `ARTICLE_SOURCE_SCOPE=all`).
-3. **Fuzzy Service (`fuzzy-service/`)**: Python FastAPI + `scikit-fuzzy` (Port **8001**)
+   - Menghubungkan input ke microservice Python (`FuzzyServiceConnector` via `http://fuzzy-service:8001`), lengkap dengan *internal PHP Mamdani 243-rule fallback* yang identik secara matematis bila layanan Python offline.
+   - Mengkurasi tips pencegahan/penanganan (`KidneyTipsCurator`) dan artikel medis terpercaya (`RealtimeArticleService`) dari tabel `articles` di PostgreSQL (Kemenkes RI, Alodokter, Halodoc, serta opsi integrasi real-time NIH MedlinePlus & Europe PMC saat `ARTICLE_SOURCE_SCOPE=all`).
+3. **Fuzzy Service (`fuzzy-service/`, service `fuzzy-service`)**: Python FastAPI + `scikit-fuzzy` (Port **8001**)
    - Endpoint: `GET /`, `GET /health`, `POST /calculate`, `GET /test-cases`, serta dokumentasi interaktif Swagger UI di `http://localhost:8001/docs`.
    - Menjalankan fuzzifikasi trapesium & segitiga, evaluasi 243 aturan ($3^5$) dengan operator `MIN` (AND), agregasi `MAX`, dan defuzzifikasi **Centroid** ($\Delta z = 0.1$).
+4. **Database (`db`)**: PostgreSQL 16 (Port **5432**)
+   - Menyimpan data tabel migrasi Laravel dan daftar artikel edukasi (`articles`) secara persisten menggunakan named volume `postgres_data`.
+
+### Daftar Port Layanan
+
+| Service (`compose.yaml`) | Komponen | Port | URL / Akses |
+| :--- | :--- | :---: | :--- |
+| `frontend` | Frontend React + Vite | `5173` | `http://localhost:5173` |
+| `backend` | Backend API Laravel | `8000` | `http://localhost:8000` (`GET /api/health`) |
+| `fuzzy-service` | Microservice Python Fuzzy Mamdani | `8001` | `http://localhost:8001/docs` |
+| `db` | Database PostgreSQL | `5432` | `localhost:5432` (internal network: `db:5432`) |
 
 ---
 
@@ -73,12 +84,63 @@ Seluruh $3^5 = 243$ kombinasi himpunan input dievaluasi dengan bobot klinis ters
 
 ## 4. Cara Instalasi & Menjalankan Program
 
-### Prasyarat
+### A. Menjalankan dengan Docker Compose (Direkomendasikan)
+
+#### Prasyarat
+- **Docker** & **Docker Compose v2** (misalnya Docker Desktop di Windows/macOS atau Docker Engine + Compose plugin di Linux)
+- Git (untuk clone repository)
+
+#### Langkah Menjalankan
+
+1. **Clone repository & siapkan file environment (opsional):**
+   `compose.yaml` sudah menyediakan nilai default siap pakai untuk seluruh service. Jika ingin menyesuaikan variabel environment secara lokal, salin `.env.example` menjadi `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   *(Di Windows Command Prompt gunakan `copy .env.example .env`)*
+
+2. **Build dan jalankan seluruh container:**
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. **Jalankan migrasi database di dalam container backend:**
+   ```bash
+   docker compose exec backend php artisan migrate
+   ```
+   *(Opsional: tambahkan `--seed` untuk mengisi data awal artikel edukasi pada tabel `articles`:)*
+   ```bash
+   docker compose exec backend php artisan migrate --seed
+   ```
+
+4. **Verifikasi layanan berjalan:**
+   - Frontend React: `http://localhost:5173`
+   - Backend Laravel API: `http://localhost:8000/api/health`
+   - Microservice Fuzzy Python (Swagger UI): `http://localhost:8001/docs`
+
+   Untuk melihat status container dan log:
+   ```bash
+   docker compose ps
+   docker compose logs -f
+   ```
+
+5. **Menghentikan seluruh container:**
+   ```bash
+   docker compose down
+   ```
+   *(Gunakan `docker compose down -v` hanya jika ingin menghapus volume persisten `postgres_data`.)*
+
+---
+
+### B. Menjalankan Secara Manual (Tanpa Docker)
+
+#### Prasyarat
 - PHP `>= 8.3` & Composer
 - Node.js & npm
 - Python `>= 3.10` (disarankan menggunakan virtual environment `fuzzy-service/.venv`)
+- PostgreSQL
 
-### Instalasi Pertama Kali
+#### Instalasi Pertama Kali
 1. **Backend Laravel & SQLite:**
    ```bash
    composer install
@@ -98,7 +160,7 @@ Seluruh $3^5 = 243$ kombinasi himpunan input dievaluasi dengan bobot klinis ters
    npm run build
    ```
 
-### Menjalankan Aplikasi (Sekali Klik — Windows)
+#### Menjalankan Aplikasi (Sekali Klik — Windows)
 Jalankan salah satu script di root direktori (otomatis memakai `fuzzy-service\.venv\Scripts\python.exe` bila tersedia):
 ```cmd
 start_all.bat
@@ -108,7 +170,7 @@ atau via PowerShell:
 .\start_all.ps1
 ```
 
-### Menjalankan Secara Manual per Layanan
+#### Menjalankan Secara Manual per Layanan
 1. **Microservice Python (Port 8001):**
    ```bash
    cd fuzzy-service
